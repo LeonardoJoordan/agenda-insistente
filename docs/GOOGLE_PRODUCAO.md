@@ -31,11 +31,16 @@ for verificado:
 Para tirar o aviso e o limite, peça a verificação dos escopos sensíveis no mesmo console.
 O Google pede:
 
-- **página inicial pública** do app: o README do repositório público ou uma página no GitHub
-  Pages. Com o repositório privado, não serve;
-- **política de privacidade pública**: `docs/PRIVACIDADE.md` já está escrita para isso;
-- **domínio autorizado** com a posse confirmada no Google Search Console (o domínio das duas
-  páginas acima). Não foi confirmado se um endereço `*.github.io` é aceito;
+- **página inicial** num domínio **seu** (regra do Google: "a página inicial deve estar num
+  domínio verificado que você possui"; por isso o `github.com` não serve): o GitHub Pages do
+  repositório, `https://leonardojoordan.github.io/agenda-insistente/` (`docs/index.md`);
+- **política de privacidade** no mesmo domínio, com link na página inicial:
+  `https://leonardojoordan.github.io/agenda-insistente/PRIVACIDADE.html`
+  (`docs/PRIVACIDADE.md`);
+- **domínio autorizado** `leonardojoordan.github.io`, com a posse confirmada no Google Search
+  Console (propriedade por prefixo de URL, com a meta tag ou o arquivo HTML que o Search
+  Console der, colocado em `docs/`). Não foi confirmado se o Google aceita um `*.github.io`
+  na verificação;
 - **justificativa de cada escopo** e um **vídeo** (YouTube, pode ser não listado) mostrando a
   tela de consentimento e o uso de cada permissão na agenda;
 - prazo: em geral alguns dias úteis para escopos sensíveis. Escopos "restritos" (não é o caso

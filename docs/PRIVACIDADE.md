@@ -1,3 +1,7 @@
+---
+title: Política de privacidade · Agenda Insistente
+---
+
 # Política de privacidade da Agenda Insistente
 
 Última atualização: 12 de dezembro de 2026 (versão 1.0.0-beta.1).
@@ -41,5 +45,8 @@ ou em <https://myaccount.google.com/permissions>.
 
 ## Contato
 
-Dúvidas sobre privacidade: abra uma issue no repositório oficial do projeto, ou use o contato
-privado descrito em SECURITY.md.
+Dúvidas sobre privacidade: abra uma issue em
+<https://github.com/LeonardoJoordan/agenda-insistente/issues>, ou use o contato privado descrito
+no arquivo SECURITY.md do repositório.
+
+[Página inicial da Agenda Insistente](index.html)
