@@ -1,0 +1,39 @@
+# Ambientes virtuais
+.venv/
+.venv-*/
+venv/
+
+# Bytecode e caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Credenciais: o cliente OAuth embutido entra só no pacote, nunca no repositório
+agenda/google_client.json
+google_client*.json
+google_token*.json
+*.db
+*.db-wal
+*.db-shm
+
+# Compilação e pacotes
+/build/
+/dist/
+*.build/
+*.dist/
+*.onefile-build/
+*.AppImage
+*.AppImage.sha256
+*.AppDir/
+*.flatpak
+*.deb
+*.exe
+*.log
+nuitka-crash-report.xml
+
+# Sistema e IDE
+.DS_Store
+Thumbs.db
+.idea/

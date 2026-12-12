@@ -1,0 +1,3 @@
+# Runtime
+PySide6==6.11.1
+tzdata; sys_platform == "win32"     # fuso de Brasília (zoneinfo) no Windows, que não tem a base do sistema

@@ -1,0 +1,558 @@
+import QtQuick
+import PaperKit
+
+// Preferências, escritas na própria folha da agenda (a engrenagem vira a página).
+// Tudo grava na hora em `prefs` (QSettings); não há botão de salvar.
+// Divididas em abas, como uma pasta de arquivo (2026-12-12, pedido do usuário):
+// Aparência · Agenda · Lembretes · Sincronização. Ctrl+Tab troca de aba.
+Item {
+    id: sp
+    signal closeRequested()
+
+    readonly property real textSize: theme.layout.settingsTextSize
+    readonly property real hintSize: theme.layout.settingsHintSize
+    readonly property bool nagOn: prefs.nagEnabled
+
+    // ---- componentes de papel ------------------------------------------
+    component FirstTitle: SettingsSection { topPadding: 0 }
+    component Hint: Text {
+        font.family: theme.fonts.body
+        font.pixelSize: sp.hintSize
+        color: theme.palette.inkMuted
+        wrapMode: Text.WordWrap
+    }
+    component Label: Text {
+        font.family: theme.fonts.body
+        font.pixelSize: sp.textSize
+        color: theme.palette.ink
+    }
+
+    // Opções lado a lado; a escolhida ganha um círculo à mão.
+    component Choice: Row {
+        id: ch
+        property var options: []          // [{label, value}]
+        property var current
+        property string seedBase: ""
+        signal picked(var value)
+        spacing: 20
+        Repeater {
+            model: ch.options
+            delegate: Item {
+                required property var modelData
+                required property int index
+                readonly property bool on: modelData.value === ch.current
+                width: optText.implicitWidth + 16
+                height: optText.implicitHeight + 10
+                HandCircle {
+                    visible: parent.on
+                    anchors.centerIn: parent
+                    width: parent.width * 1.1 + 14; height: parent.height + 8
+                    tone: "title"
+                    seedKey: "pref." + ch.seedBase + "." + index
+                }
+                Text {
+                    id: optText
+                    anchors.centerIn: parent
+                    text: modelData.label
+                    font.family: theme.fonts.body
+                    font.pixelSize: sp.textSize
+                    color: parent.on ? theme.palette.ink : theme.palette.inkMuted
+                }
+                TapHandler { onTapped: ch.picked(modelData.value) }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+            }
+        }
+    }
+
+    // Caixa de seleção + texto; clicar em qualquer parte alterna.
+    component Toggle: Row {
+        id: tg
+        property bool checked: false
+        property string text: ""
+        property string seedKey: ""
+        signal toggled()
+        spacing: 8
+        InkBox {
+            width: 22; height: 22
+            anchors.verticalCenter: parent.verticalCenter
+            checked: tg.checked
+            seedKey: tg.seedKey
+        }
+        Label { text: tg.text; anchors.verticalCenter: parent.verticalCenter }
+        TapHandler { onTapped: tg.toggled() }
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+    }
+
+    // ---- conteúdo ------------------------------------------------------
+    readonly property real folderPad: 4        // PAD da FolderTabs (folga do traço)
+    readonly property var tabNames: ["Aparência", "Agenda", "Lembretes", "Sincronização"]
+    property int tab: 0                    // fica guardada enquanto o app está aberto
+    property bool pickerOpen: false
+    function openPicker() { appCatalog.refresh(); pickerOpen = true }
+    function nextTab(d) { tab = (tab + d + tabNames.length) % tabNames.length }
+    onTabChanged: if (tab === 3) google.reload()
+    onVisibleChanged: if (visible && tab === 3) google.reload()
+
+    Shortcut {
+        sequences: ["Ctrl+Tab", "Ctrl+PgDown"]
+        enabled: sp.visible && !sp.pickerOpen
+        onActivated: sp.nextTab(1)
+    }
+    Shortcut {
+        sequences: ["Ctrl+Shift+Tab", "Ctrl+Backtab", "Ctrl+PgUp"]
+        enabled: sp.visible && !sp.pickerOpen
+        onActivated: sp.nextTab(-1)
+    }
+
+    Item {
+        anchors.fill: parent
+        visible: !sp.pickerOpen
+
+        SettingsHeader {
+            title: "PREFERÊNCIAS"
+            backLabel: "Voltar à agenda"
+            onBack: sp.closeRequested()
+        }
+        Hint {                                 // embaixo da pasta
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: folder.y + folder.height + theme.folder.hintY
+            text: "As alterações são salvas na hora. Pressione Esc para voltar à agenda."
+        }
+
+        FolderTabs {
+            id: folder
+            x: theme.folder.x
+            y: theme.folder.y
+            width: parent.width - x - theme.folder.rightInset
+            height: parent.height - y - theme.folder.bottomInset
+            current: sp.tab
+            seedKey: "pref.folder"
+            tabs: {
+                var r = []
+                for (var i = 0; i < tabRow.count; i++) {
+                    var it = tabRepeater.itemAt(i)
+                    if (it) r.push([theme.folder.firstTabX + it.x, it.width])
+                }
+                return r
+            }
+
+            Row {
+                id: tabRow
+                readonly property int count: tabRepeater.count
+                x: sp.folderPad + theme.folder.firstTabX
+                y: sp.folderPad
+                spacing: theme.folder.tabGap
+                Repeater {
+                    id: tabRepeater
+                    model: sp.tabNames
+                    delegate: Item {
+                        required property string modelData
+                        required property int index
+                        readonly property bool on: index === sp.tab
+                        objectName: "prefTab." + index
+                        // largura pelo negrito, para as abas não andarem ao trocar
+                        TextMetrics {
+                            id: tabMetrics
+                            font.family: theme.fonts.display
+                            font.pixelSize: theme.folder.labelSize
+                            font.bold: true
+                            text: modelData
+                        }
+                        width: Math.ceil(tabMetrics.advanceWidth) + 2 * theme.folder.tabPad
+                        height: theme.folder.tabHeight
+                        Text {
+                            id: tabText
+                            anchors.centerIn: parent
+                            anchors.verticalCenterOffset: 1
+                            text: modelData
+                            font.family: theme.fonts.display
+                            font.pixelSize: theme.folder.labelSize
+                            font.bold: parent.on
+                            color: parent.on ? theme.palette.title
+                                 : tabHover.hovered ? theme.palette.ink : theme.palette.inkMuted
+                        }
+                        InkStrike {
+                            visible: parent.on
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            width: tabMetrics.advanceWidth
+                            height: theme.layout.dailyHeader.flourishHeight
+                            tone: "accent"
+                            seedKey: "pref.tab." + index
+                        }
+                        TapHandler { onTapped: sp.tab = index }
+                        HoverHandler { id: tabHover; cursorShape: Qt.PointingHandCursor }
+                    }
+                }
+            }
+
+            // corpo da pasta
+            Item {
+                id: content
+                x: sp.folderPad + theme.folder.contentX
+                y: sp.folderPad + theme.folder.tabHeight + theme.folder.contentY
+                width: folder.width - 2 * x
+                height: folder.height - y - sp.folderPad
+
+                // ---------------- Aparência
+                Column {
+                    objectName: "prefAparencia"
+                    visible: sp.tab === 0
+                    width: parent.width
+                    spacing: theme.folder.rowGap
+
+                    FirstTitle { text: "Cor do marca-texto" }
+                    Hint {
+                        width: parent.width
+                        text: "Escolha como destacar as tarefas importantes na agenda."
+                    }
+                    Row {
+                        width: parent.width
+                        Repeater {
+                            model: theme.markerChoices
+                            delegate: Item {
+                                required property var modelData
+                                objectName: "prefColor." + modelData.name
+                                readonly property bool on: prefs.markerColor.toLowerCase() === modelData.color.toLowerCase()
+                                width: parent.width / theme.markerChoices.length
+                                height: theme.folder.swatchHeight
+                                InkMarker {
+                                    anchors.centerIn: ring
+                                    width: theme.folder.swatchWidth; height: theme.folder.swatchStroke
+                                    customColor: modelData.color
+                                    seedKey: "pref.swatch." + modelData.name
+                                }
+                                HandCircle {
+                                    id: ring
+                                    visible: parent.on
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: theme.folder.swatchWidth + theme.folder.swatchPad
+                                    height: theme.folder.swatchStroke + theme.folder.swatchPad
+                                    tone: "title"
+                                    seedKey: "pref.swatch.on." + modelData.name
+                                }
+                                Label {
+                                    text: modelData.name
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    anchors.bottom: parent.bottom
+                                    color: parent.on ? theme.palette.title
+                                         : swatchHover.hovered ? theme.palette.ink : theme.palette.inkMuted
+                                }
+                                TapHandler { onTapped: prefs.markerColor = modelData.color }
+                                HoverHandler { id: swatchHover; cursorShape: Qt.PointingHandCursor }
+                            }
+                        }
+                    }
+
+                    SettingsSection { text: "Prévia na agenda" }
+                    Item {
+                        width: parent.width
+                        height: preview.pitch * preview.count
+                        RuledLines {
+                            id: preview
+                            y: -sp.folderPad
+                            width: parent.width; height: parent.height + 2 * sp.folderPad
+                            count: examples.count
+                            pitch: theme.folder.previewPitch
+                            seedKey: "pref.preview"
+                        }
+                        Repeater {
+                            id: examples
+                            model: [
+                                { time: "09:00", title: "Organizar a semana" },
+                                { time: "10:30", title: "Apresentar o projeto", important: true },
+                                { time: "14:00", title: "Responder aos e-mails" }
+                            ]
+                            delegate: Item {
+                                id: sample
+                                required property var modelData
+                                required property int index
+                                y: index * preview.pitch
+                                width: parent.width; height: preview.pitch
+                                Row {
+                                    x: theme.folder.previewInset
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: theme.folder.previewGap
+                                    InkBox {
+                                        width: sp.textSize; height: width
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        seedKey: "pref.preview.box." + sample.index
+                                    }
+                                    Label {
+                                        text: sample.modelData.time
+                                        width: theme.layout.dateColumn
+                                        color: theme.palette.inkMuted
+                                    }
+                                    Label {
+                                        text: sample.modelData.title
+                                        InkMarker {
+                                            z: -1
+                                            visible: !!sample.modelData.important
+                                            anchors.centerIn: parent
+                                            width: parent.width + theme.folder.previewGap
+                                            height: sp.textSize
+                                            customColor: prefs.markerColor
+                                            seedKey: "pref.preview.marker"
+                                        }
+                                    }
+                                }
+                                InkStar {
+                                    visible: !!sample.modelData.important
+                                    active: true
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: theme.folder.previewInset
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: theme.layout.starSize; height: width
+                                    seedKey: "pref.preview.star"
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---------------- Agenda
+                Column {
+                    objectName: "prefAgenda"
+                    visible: sp.tab === 1
+                    width: parent.width
+                    spacing: theme.folder.rowGap
+
+                    FirstTitle { text: "Horário do dia" }
+                    Row {
+                        spacing: 10
+                        Label { text: "Das"; anchors.verticalCenter: parent.verticalCenter }
+                        NumberField {
+                            objectName: "dayStart"
+                            anchors.verticalCenter: parent.verticalCenter
+                            value: prefs.dayStart
+                            minValue: 0
+                            maxValue: prefs.dayEnd - 6
+                            digits: 2
+                            fontSize: sp.textSize + 2
+                            seedKey: "pref.dayStart"
+                            onEdited: (v) => prefs.dayStart = v
+                        }
+                        Label { text: "às"; anchors.verticalCenter: parent.verticalCenter }
+                        NumberField {
+                            objectName: "dayEnd"
+                            anchors.verticalCenter: parent.verticalCenter
+                            value: prefs.dayEnd
+                            minValue: prefs.dayStart + 6
+                            maxValue: 24
+                            digits: 2
+                            fontSize: sp.textSize + 2
+                            seedKey: "pref.dayEnd"
+                            onEdited: (v) => prefs.dayEnd = v
+                        }
+                        Label { text: "horas"; anchors.verticalCenter: parent.verticalCenter }
+                    }
+                    Hint {
+                        width: parent.width
+                        text: "Escolha um intervalo de pelo menos 6 horas. O número 24 indica meia-noite. Uma tarefa fora desse horário "
+                            + "aparece na primeira ou na última linha, com o horário em vermelho."
+                    }
+
+                    SettingsSection { text: "Linhas por hora" }
+                    Choice {
+                        seedBase: "lph"
+                        current: prefs.linesPerHour
+                        options: [{ label: "automático", value: 0 },
+                                  { label: "2 (uma a cada meia hora)", value: 2 },
+                                  { label: "1", value: 1 }]
+                        onPicked: (v) => prefs.linesPerHour = v
+                    }
+                    Hint {
+                        width: parent.width
+                        text: (prefs.linesPerHour === 0
+                               ? "No automático, a página usa 2 linhas por hora quando elas cabem com folga, "
+                                 + "e 1 quando a faixa é longa ou a agenda está pequena na tela. "
+                               : "")
+                            + "Agora: " + (agenda.linesPerHour === 2 ? "2 linhas" : "1 linha") + " por hora, "
+                            + agenda.lineCount + " linhas na página. Com 1 por hora, dá para marcar "
+                            + "qualquer horário do mesmo jeito."
+                    }
+
+                    SettingsSection { text: "Próximas tarefas" }
+                    Row {
+                        spacing: 14
+                        Label { width: theme.folder.upcomingLabelWidth; text: "Mostrar"; anchors.verticalCenter: parent.verticalCenter }
+                        Choice {
+                            seedBase: "mode"
+                            current: prefs.upcomingMode
+                            options: [{ label: "só as importantes", value: "important" },
+                                      { label: "todas as tarefas", value: "all" }]
+                            onPicked: (v) => prefs.upcomingMode = v
+                        }
+                    }
+                    Row {                      // um bilhete cheio de coisa distante ensina a ignorá-lo
+                        spacing: 14
+                        Label { width: theme.folder.upcomingLabelWidth; text: "Até"; anchors.verticalCenter: parent.verticalCenter }
+                        Choice {
+                            seedBase: "updays"
+                            current: prefs.upcomingDays
+                            options: [{ label: "15 dias", value: 15 }, { label: "30 dias", value: 30 },
+                                      { label: "60 dias", value: 60 }, { label: "90 dias", value: 90 },
+                                      { label: "sem limite", value: 0 }]
+                            onPicked: (v) => prefs.upcomingDays = v
+                        }
+                    }
+                }
+
+                // ---------------- Lembretes
+                Column {
+                    objectName: "prefLembretes"
+                    visible: sp.tab === 2
+                    width: parent.width
+                    spacing: theme.folder.rowGap
+
+                    FirstTitle { text: "Quando avisar" }
+                    Hint {
+                        width: parent.width
+                        text: "Mesmo minimizada, a agenda volta ao primeiro plano e fica visível até você clicar nela."
+                    }
+                    Toggle {
+                        text: "Ligar os lembretes"
+                        checked: prefs.nagEnabled
+                        seedKey: "pref.nag"
+                        onToggled: prefs.nagEnabled = !prefs.nagEnabled
+                    }
+                    Column {
+                        spacing: 10
+                        opacity: sp.nagOn ? 1.0 : 0.4
+                        enabled: sp.nagOn
+                        Row {
+                            spacing: 14
+                            Label { width: theme.folder.reminderLabelWidth; text: "Mostrar a agenda a cada"; anchors.verticalCenter: parent.verticalCenter }
+                            Choice {
+                                seedBase: "every"
+                                current: prefs.nagIntervalMin
+                                options: [{ label: "1 h", value: 60 }, { label: "2 h", value: 120 },
+                                          { label: "3 h", value: 180 }, { label: "nunca", value: 0 }]
+                                onPicked: (v) => prefs.nagIntervalMin = v
+                            }
+                        }
+                        Row {
+                            spacing: 14
+                            Label { width: theme.folder.reminderLabelWidth; text: "Tarefas a considerar"; anchors.verticalCenter: parent.verticalCenter }
+                            Choice {
+                                seedBase: "scope"
+                                current: prefs.nagScope
+                                options: [{ label: "todas as de hoje", value: "today" },
+                                          { label: "só as atrasadas", value: "overdue" }]
+                                onPicked: (v) => prefs.nagScope = v
+                            }
+                        }
+                        Row {
+                            spacing: 14
+                            Label { width: theme.folder.reminderLabelWidth; text: "Aviso por tarefa"; anchors.verticalCenter: parent.verticalCenter }
+                            Choice {
+                                seedBase: "lead"
+                                current: prefs.reminderLeadMin
+                                options: [{ label: "não", value: -1 }, { label: "na hora", value: 0 },
+                                          { label: "5 min", value: 5 }, { label: "15 min", value: 15 },
+                                          { label: "30 min", value: 30 }]
+                                onPicked: (v) => prefs.reminderLeadMin = v
+                            }
+                        }
+                    }
+
+                    SettingsSection { text: "Não incomodar" }
+                    Column {
+                        spacing: 10
+                        width: parent.width
+                        opacity: sp.nagOn ? 1.0 : 0.4
+                        enabled: sp.nagOn
+                        Toggle {
+                            text: "Não aparecer com um app em tela cheia (apresentação, vídeo, jogo)"
+                            checked: prefs.blockFullscreen
+                            seedKey: "pref.fullscreen"
+                            onToggled: prefs.blockFullscreen = !prefs.blockFullscreen
+                        }
+                        Label { text: "Pausar os lembretes enquanto estes programas estiverem abertos" }
+                        Row {
+                            spacing: 14
+                            width: parent.width
+                            Text {
+                                width: Math.min(implicitWidth, parent.width - chooseChip.width - 20)
+                                anchors.verticalCenter: parent.verticalCenter
+                                elide: Text.ElideRight
+                                text: appCatalog.summary || "nenhum escolhido"
+                                font.family: theme.fonts.body
+                                font.pixelSize: sp.textSize
+                                color: appCatalog.summary ? theme.palette.ink : theme.palette.inkFaint
+                            }
+                            MarkerAction {
+                                id: chooseChip
+                                objectName: "chooseApps"
+                                seedKey: "pref.choose.apps"
+                                padded: true
+                                text: "escolher programas…"
+                                onClicked: sp.openPicker()
+                            }
+                        }
+                        Toggle {
+                            text: "Quando o programa (ou a tela cheia) fechar, aparecer em seguida"
+                            checked: prefs.showAfterBlocked
+                            seedKey: "pref.after"
+                            onToggled: prefs.showAfterBlocked = !prefs.showAfterBlocked
+                        }
+                    }
+
+                    SettingsSection { text: "Teste de lembrete" }
+                    Row {
+                        spacing: 14
+                        enabled: sp.nagOn
+                        opacity: sp.nagOn ? 1.0 : 0.4
+                        MarkerAction {
+                            seedKey: "pref.test"
+                            padded: true
+                            text: "Simular um aviso daqui a 10 s"
+                            onClicked: { reminders.testIn(10); testStatus.text = "Minimize a agenda e espere…" }
+                        }
+                        Hint {
+                            id: testStatus
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "respeita as regras de “não incomodar”"
+                        }
+                    }
+                }
+
+                // ---------------- Sincronização
+                Flickable {
+                    id: syncView
+                    contentWidth: width
+                    visible: sp.tab === 3
+                    width: parent.width
+                    height: parent.height
+                    clip: true
+                    contentHeight: googlePage.implicitHeight
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    GooglePage {
+                        id: googlePage
+                        objectName: "googlePage"
+                        width: syncView.width
+                        embedded: true
+                        marginX: 0
+                        marginRight: 0
+                    }
+                    Rectangle {
+                        parent: syncView
+                        visible: parent.interactive
+                        color: theme.palette.inkFaint
+                        width: theme.folder.scrollWidth
+                        anchors.right: parent.right
+                        height: parent.height * parent.visibleArea.heightRatio
+                        y: parent.height * parent.visibleArea.yPosition
+                    }
+                }
+            }
+        }
+    }
+
+    AppPicker {
+        anchors.fill: parent
+        visible: sp.pickerOpen
+        onBack: sp.pickerOpen = false
+    }
+}

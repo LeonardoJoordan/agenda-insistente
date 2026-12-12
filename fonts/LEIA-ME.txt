@@ -1,0 +1,2 @@
+Coloque aqui arquivos .ttf ou .otf (ex.: PatrickHand-Regular.ttf, Kalam-Regular.ttf).
+Eles são carregados ao iniciar e escolhidos conforme a ordem em theme/default.json.
