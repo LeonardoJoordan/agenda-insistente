@@ -145,6 +145,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     spacing: header.style.dateGap
                     Text {
+                        textFormat: Text.PlainText
                         text: agenda.dayNumber
                         anchors.baseline: parent.top
                         anchors.baselineOffset: header.style.dayBaseline
@@ -156,6 +157,7 @@ Item {
                         width: Math.max(weekday.implicitWidth, month.implicitWidth)
                         height: dateBox.height
                         Text {
+                            textFormat: Text.PlainText
                             id: weekday
                             text: agenda.weekdayLabel
                             anchors.baseline: parent.top
@@ -166,6 +168,7 @@ Item {
                             color: theme.palette.ink
                         }
                         Text {
+                            textFormat: Text.PlainText
                             id: month
                             text: agenda.dayMonthLabel + " de " + agenda.yearLabel
                             anchors.baseline: parent.top
@@ -202,6 +205,7 @@ Item {
         // Com post-its só à direita (1 evento), ocupa também a sobra da esquerda.
         FontMetrics { id: quoteMetrics; font: quoteText.font }
         Text {
+            textFormat: Text.PlainText
             id: quoteText
             readonly property bool rightOnly: page.hasAllDay && stickers.nLeft === 0
             x: rightOnly ? page.linesX : (parent.width - width) / 2
@@ -409,6 +413,7 @@ Item {
                 seedKey: "agenda.pendingFlag"
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 6
                 rotation: -2.2

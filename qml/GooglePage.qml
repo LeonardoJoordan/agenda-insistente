@@ -19,14 +19,18 @@ Item {
     property string fileError: ""
     property bool confirmDisconnect: false
     property bool confirmDiscard: false
+    // o cliente OAuth vem com a agenda: a pessoa só conecta a conta
+    readonly property bool bundled: google.clientSource === "bundled"
 
     component Hint: Text {
+        textFormat: Text.PlainText
         font.family: theme.fonts.body
         font.pixelSize: gp.hintSize
         color: theme.palette.inkMuted
         wrapMode: Text.WordWrap
     }
     component Label: Text {
+        textFormat: Text.PlainText
         font.family: theme.fonts.body
         font.pixelSize: gp.textSize
         color: theme.palette.ink
@@ -56,6 +60,7 @@ Item {
         seedKey: "google.back"
     }
     Text {
+        textFormat: Text.PlainText
         visible: !gp.embedded
         anchors.left: backArrow.right; anchors.leftMargin: 2
         anchors.verticalCenter: backArrow.verticalCenter
@@ -73,6 +78,7 @@ Item {
     }
 
     Text {
+        textFormat: Text.PlainText
         id: heading
         text: "GOOGLE AGENDA"
         visible: !gp.embedded
@@ -101,8 +107,9 @@ Item {
         width: parent.width - gp.marginX - gp.marginRight
         spacing: 9
 
-        // 1. cliente OAuth (cada pessoa cria o seu no Google Cloud)
-        SettingsSection { text: "1. Cliente do Google Cloud" }
+        // 1. cliente OAuth. Com o cliente do pacote ("bundled"), a pessoa só conecta:
+        // esta parte some e o arquivo próprio vira opção no fim da página.
+        SettingsSection { text: "1. Cliente do Google Cloud"; visible: !gp.bundled }
         Hint {
             visible: !google.configured
             width: parent.width
@@ -113,10 +120,12 @@ Item {
         }
         Row {
             spacing: 14
+            visible: !gp.bundled
             Label {
                 visible: google.configured
                 anchors.verticalCenter: parent.verticalCenter
-                text: "arquivo do cliente instalado"
+                text: google.clientSource === "own" ? "arquivo do cliente próprio instalado"
+                                                    : "arquivo do cliente instalado"
             }
             Chip {
                 objectName: "googleClientFile"
@@ -127,13 +136,13 @@ Item {
         }
         Hint {
             width: parent.width
-            visible: !google.configured || gp.fileError !== ""
+            visible: !gp.bundled && (!google.configured || gp.fileError !== "")
             color: gp.fileError ? theme.palette.accent : theme.palette.inkMuted
             text: gp.fileError || "ou no terminal: agendactl google-cliente ARQUIVO.json"
         }
 
         // 2. conta
-        SettingsSection { text: "2. Conta" }
+        SettingsSection { text: gp.bundled ? "1. Conta" : "2. Conta" }
         Row {
             spacing: 14
             visible: !google.connected
@@ -283,7 +292,7 @@ Item {
         }
 
         // 3. agendas
-        SettingsSection { text: "3. Outras agendas (só leitura)"; visible: google.calendars.length > 0 }
+        SettingsSection { text: (gp.bundled ? "2." : "3.") + " Outras agendas (só leitura)"; visible: google.calendars.length > 0 }
         Hint {
             visible: google.calendars.length > 0
             width: parent.width
@@ -342,6 +351,24 @@ Item {
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                 }
             }
+        }
+    
+        // avançado: usar um cliente OAuth próprio no lugar do que vem com a agenda
+        Hint {
+            objectName: "googleOwnClient"
+            visible: gp.bundled && !google.connected
+            topPadding: 10
+            width: parent.width
+            text: "avançado: usar um cliente OAuth próprio do Google Cloud…"
+            font.underline: ownHover.hovered
+            HoverHandler { id: ownHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: clientDialog.open() }
+        }
+        Hint {
+            visible: gp.bundled && gp.fileError !== ""
+            width: parent.width
+            color: theme.palette.accent
+            text: gp.fileError
         }
     }
 }

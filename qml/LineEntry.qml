@@ -45,6 +45,7 @@ Item {
         markerColor: entryItem.entry.important ? prefs.markerColor : ""
         seedKey: entryItem.seedKey + ".ghost"
         Text {
+            textFormat: Text.PlainText
             anchors.right: parent.right
             anchors.rightMargin: theme.layout.blockPad + 2
             anchors.bottom: parent.bottom

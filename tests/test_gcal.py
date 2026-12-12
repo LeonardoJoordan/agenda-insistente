@@ -6,6 +6,8 @@ login e renovação — tudo com http falso, sem rede.
 import json
 import urllib.parse
 import os
+# sem o cliente OAuth embutido (agenda/google_client.json): o teste decide se há cliente
+os.environ["AGENDA_GOOGLE_CLIENT"] = ""
 import sys
 import tempfile
 import unittest
@@ -101,6 +103,34 @@ class FakeHttp:
                                    {"id": "fam@x", "summary": "Família"}]}
         cal = url.split("/calendars/")[1].split("/")[0].replace("%40", "@")
         return 200, {"items": self.events.get(cal, [])}
+
+
+class BundledClientTest(unittest.TestCase):
+    """O cliente do pacote vale quando o usuário não instalou um próprio; o próprio vence."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.bundled = self.dir / "pacote.json"
+        self.bundled.write_text(json.dumps({"installed": {"client_id": "PACOTE", "client_secret": "S"}}))
+        self.cfg = self.dir / "cfg"
+        self.cfg.mkdir()
+
+    def tearDown(self):
+        os.environ["AGENDA_GOOGLE_CLIENT"] = ""
+        self.tmp.cleanup()
+
+    def test_sources(self):
+        auth = gcal.GoogleAuth(self.cfg)
+        self.assertEqual((auth.configured(), auth.client_source()), (False, ""))
+        os.environ["AGENDA_GOOGLE_CLIENT"] = str(self.bundled)
+        self.assertEqual((auth.configured(), auth.client_source()), (True, "bundled"))
+        self.assertEqual(auth.client()["client_id"], "PACOTE")
+        (self.cfg / gcal.CLIENT_FILE).write_text(json.dumps({"installed": {"client_id": "MEU", "client_secret": "S"}}))
+        self.assertEqual((auth.client_source(), auth.client()["client_id"]), ("own", "MEU"))
+        os.environ["AGENDA_GOOGLE_CLIENT"] = str(self.dir / "nao-existe.json")
+        self.assertEqual(auth.client_source(), "own")
+        (self.cfg / gcal.CLIENT_FILE).unlink()
+        self.assertEqual((auth.configured(), auth.client_source()), (False, ""))
 
 
 class SyncTest(unittest.TestCase):

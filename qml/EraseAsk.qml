@@ -75,6 +75,7 @@ Item {
         MouseArea { anchors.fill: parent }       // o papel não desiste
 
         Text {
+            textFormat: Text.PlainText
             id: question
             x: card.padX
             y: theme.erase.questionY
@@ -84,6 +85,7 @@ Item {
             color: theme.palette.inkMuted
         }
         Text {
+            textFormat: Text.PlainText
             id: titleText
             x: card.padX
             y: theme.erase.titleY

@@ -139,6 +139,7 @@ Item {
         }
     }
     component Label: Text {
+        textFormat: Text.PlainText
         property int pick: -1               // clicar no texto escolhe a opção
         property bool endPick: false
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
@@ -182,6 +183,7 @@ Item {
         }
 
         Text {
+            textFormat: Text.PlainText
             text: "REPETIR"
             anchors.horizontalCenter: parent.horizontalCenter
             y: 30
@@ -191,6 +193,7 @@ Item {
             color: theme.palette.ink
         }
         Text {
+            textFormat: Text.PlainText
             x: 30; width: parent.width - 60
             y: 74
             horizontalAlignment: Text.AlignHCenter
@@ -201,6 +204,7 @@ Item {
             color: theme.palette.inkMuted
         }
         Text {
+            textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
             y: 98
             text: rn.wasRepeating ? "a mudança vale a partir de " + rn.dayLabel
@@ -250,6 +254,7 @@ Item {
                             seedKey: "repeat.day." + wd.modelData.d
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: wd.modelData.l
                             font.family: theme.fonts.display
@@ -277,6 +282,7 @@ Item {
         }
 
         Text {
+            textFormat: Text.PlainText
             x: 30; y: theme.repeat.endY
             text: "termina"
             font.family: theme.fonts.display
@@ -334,6 +340,7 @@ Item {
         }
 
         Text {
+            textFormat: Text.PlainText
             objectName: "repeatError"
             visible: rn.error !== ""
             x: 30; width: parent.width - 60

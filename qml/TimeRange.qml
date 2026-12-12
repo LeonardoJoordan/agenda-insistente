@@ -51,6 +51,7 @@ Row {
         Keys.onEnterPressed: range.accepted()
     }
     Text {
+        textFormat: Text.PlainText
         visible: range.showEnd
         text: "–"
         anchors.verticalCenter: startField.verticalCenter

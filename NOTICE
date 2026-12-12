@@ -1,0 +1,22 @@
+Agenda Insistente
+Copyright (C) 2026 Leonardo Joordan Belisário Lima da Silva
+
+O código e a documentação próprios deste projeto são software livre:
+você pode redistribuí-los e/ou modificá-los sob os termos da GNU General
+Public License publicada pela Free Software Foundation, versão 3
+exclusivamente (SPDX-License-Identifier: GPL-3.0-only).
+
+A Agenda Insistente é distribuída na expectativa de que seja útil, mas SEM
+QUALQUER GARANTIA, inclusive sem garantia implícita de COMERCIALIZAÇÃO ou
+ADEQUAÇÃO A UMA FINALIDADE ESPECÍFICA. Consulte o arquivo LICENSE.
+
+Componentes e recursos de terceiros (Qt e PySide6, Python, fontes) permanecem
+sujeitos às respectivas licenças. Consulte docs/THIRD_PARTY_LICENSES.md.
+
+O nome Agenda Insistente identifica o projeto oficial. A GPL não concede
+autorização para sugerir que uma versão modificada ou redistribuída é
+oficial, aprovada ou apoiada pelo autor. Consulte TRADEMARKS.md.
+
+O cliente OAuth do Google que acompanha os pacotes oficiais pertence ao
+projeto oficial e não faz parte do código-fonte. Uma versão modificada deve
+usar o próprio cliente OAuth (ver docs/GOOGLE_PRODUCAO.md).

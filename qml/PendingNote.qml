@@ -142,6 +142,7 @@ Item {
             visible: !pend.editId
 
             Text {
+                textFormat: Text.PlainText
                 text: "PENDENTES"
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 30
@@ -151,6 +152,7 @@ Item {
                 color: theme.palette.ink
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 74
                 text: agenda.pendingCount === 0 ? "TUDO EM DIA"
@@ -204,6 +206,7 @@ Item {
                         HoverHandler { id: rowHover }
 
                         Text {
+                            textFormat: Text.PlainText
                             visible: row.modelData.firstOfDay
                             text: row.modelData.dateLabel
                             anchors.baseline: parent.top
@@ -239,6 +242,7 @@ Item {
                             seedKey: "pending.marker." + row.modelData.itemId
                         }
                         Text {
+                            textFormat: Text.PlainText
                             id: timeText
                             x: box.x + box.width + 6
                             anchors.baseline: parent.bottom
@@ -249,6 +253,7 @@ Item {
                             color: theme.palette.inkMuted
                         }
                         Text {
+                            textFormat: Text.PlainText
                             id: titleText
                             x: timeText.x + (timeText.text ? timeText.implicitWidth + 5 : 0)
                             width: (rowHover.hovered ? actions.x - 6 : parent.width) - x
@@ -340,6 +345,7 @@ Item {
             visible: pend.editId !== ""
 
             Text {
+                textFormat: Text.PlainText
                 text: "REAGENDAR"
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 30
@@ -349,6 +355,7 @@ Item {
                 color: theme.palette.ink
             }
             Text {
+                textFormat: Text.PlainText
                 x: 30; width: parent.width - 60
                 y: 76
                 horizontalAlignment: Text.AlignHCenter
@@ -394,6 +401,7 @@ Item {
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 142
                 text: pend.months[pend.viewM] + " " + pend.viewY
@@ -413,6 +421,7 @@ Item {
             Repeater {
                 model: ["D", "S", "T", "Q", "Q", "S", "S"]
                 delegate: Text {
+                    textFormat: Text.PlainText
                     required property string modelData
                     required property int index
                     x: editView.gridX + index * editView.cellW
@@ -452,6 +461,7 @@ Item {
                         seedKey: "pending.today." + dayCell.modelData
                     }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.centerIn: parent
                         text: dayCell.modelData ? +dayCell.modelData.slice(8) : ""
                         font.family: theme.fonts.body
@@ -469,6 +479,7 @@ Item {
                 y: note.height - 112
                 spacing: 10
                 Text {
+                    textFormat: Text.PlainText
                     visible: !times.showEnd           // "às 14:00"; intervalo fica sem prefixo
                     anchors.verticalCenter: times.verticalCenter
                     anchors.verticalCenterOffset: 2

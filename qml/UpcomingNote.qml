@@ -33,6 +33,7 @@ Item {
     }
 
     Text {
+        textFormat: Text.PlainText
         id: heading
         text: "PRÓXIMAS TAREFAS"
         anchors.horizontalCenter: parent.horizontalCenter
@@ -51,6 +52,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
+            textFormat: Text.PlainText
             text: note.showAll ? "TODAS" : "IMPORTANTES"
             font.family: theme.fonts.display
             font.pixelSize: 20
@@ -90,6 +92,7 @@ Item {
             width: note.width - 60
             height: note.pitch
             Text {
+                textFormat: Text.PlainText
                 visible: entry.modelData.firstOfDay
                 text: entry.modelData.dateLabel
                 // centrada no bloco do dia, como a hora no bloco da hora
@@ -101,6 +104,7 @@ Item {
             }
             // "06:30 – Evento": cada linha da agenda vale meia hora
             Text {
+                textFormat: Text.PlainText
                 id: timeText
                 x: theme.layout.dateColumn
                 anchors.baseline: parent.bottom
@@ -121,6 +125,7 @@ Item {
                 seedKey: "upcoming.marker." + entry.modelData.iso + "." + entry.index
             }
             Text {
+                textFormat: Text.PlainText
                 id: titleText
                 x: timeText.x + (timeText.text ? timeText.implicitWidth + 5 : 0)
                 width: parent.width - x - (repeatMark.visible ? repeatMark.width + 4 : 0)
@@ -162,6 +167,7 @@ Item {
 
     // Aviso discreto logo acima da primeira linha forte, sem invadir a pauta.
     Text {
+        textFormat: Text.PlainText
         visible: agenda.upcoming.length === 0
         x: 30
         anchors.baseline: parent.top

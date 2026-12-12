@@ -1,4 +1,4 @@
-# Agenda flutuante — contexto do projeto
+# Agenda Insistente — contexto do projeto
 
 Converse com o usuário em **português do Brasil**. Ele quer análise crítica: questione
 premissas, não valide ideias por padrão e marque o que não foi verificado.
@@ -373,6 +373,51 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
   `google-desconectar` (só CLI: `Command.mcp=False`). Testes: `tests/test_rrule.py` (dias da
   agenda × expansor RRULE independente) e `tests/test_gtwoway.py` (dois computadores e um
   "celular" sobre `tests/fakegoogle.py`).
+- **Distribuição: 1.0.0-beta.1 (2026-12-12, pedido do usuário).** Nome **Agenda
+  Insistente**, versão em `agenda/__init__.py` (`__version__`, também `--version` no app e
+  na CLI e no `serverInfo` do MCP); git local desde então, repositório **privado**
+  `LeonardoJoordan/agenda-insistente` até a validação no Windows; **GPL-3.0-only** no padrão
+  do fornax-forge (LICENSE, NOTICE, AUTHORS, TRADEMARKS, SECURITY, docs/THIRD_PARTY_LICENSES,
+  docs/PRIVACIDADE). Decisões:
+  - **Google para todos:** o cliente OAuth do projeto vai **no pacote**
+    (`agenda/google_client.json`, **fora do git**; `gcal.bundled_client_path`,
+    `AGENDA_GOOGLE_CLIENT` troca o caminho e vazio desliga, os testes usam isso). O cliente
+    próprio do usuário (pasta de configuração) tem prioridade (`client_source` "own" /
+    "bundled"); na GooglePage o passo do cliente some e vira "avançado: usar um cliente OAuth
+    próprio…". Falta o usuário publicar o app em Produção e, para distribuir, pedir a
+    verificação (`docs/GOOGLE_PRODUCAO.md`): sem ela, tela de app não verificado e limite
+    de 100 usuários novos na vida do projeto.
+  - **Demonstração isolada:** `config_dir(demo=True)` = subpasta `demo`, sem a autorização da
+    conta real (antes o `--demo` usava o token do banco verdadeiro).
+  - **Pastas renomeadas** `AgendaPrototipo` → `AgendaInsistente` (`paths.ORG`).
+    `paths.migrate_legacy` copia (não move) banco (API de backup do SQLite), token e
+    `Agenda.conf`, uma vez: enquanto não houver `migrado-de-AgendaPrototipo.txt` e o banco
+    novo estiver ausente ou vazio (um banco vazio criado antes, por foto ou CLI, não
+    bloqueia). O app pede para a versão antiga fechar pelo canal local (prefixo
+    `agenda-prototipo`) antes de copiar; a CLI se recusa enquanto ela estiver aberta; o
+    `--snapshot` não migra. Registro do Windows não é copiado (o protótipo não rodou lá).
+  - **Registro e erros** (`agenda/logs.py`): `logs/agenda.log` e `agendactl.log` (1 MB × 3),
+    `erro-<data>.txt` por erro não tratado (sys/threading excepthook; o PySide passa os
+    erros de slot pelo excepthook e o app continua), `queda-nativa-<programa>.log`
+    (faulthandler) vira relatório na abertura seguinte; mensagens do Qt/QML no registro.
+    **Sem títulos de tarefas, tokens ou e-mail no arquivo**: o que tem dado pessoal vai em
+    `log.debug` (só no terminal com `--verbose`). CLI e MCP: só no arquivo.
+  - **Aba "Sobre"** (5ª aba; `agenda/about.py`, objeto `about`): versão, GitHub, licença,
+    "Feito com" (Qt/PySide6 LGPL, Python, fontes OFL, tzdata), privacidade, "copiar as
+    informações" (versão + sistema + último relatório) e "abrir a pasta dos registros".
+    Para caber, `folder.tabPad` 24 → 14. Mantido o nome "Preferências".
+  - **Segurança** (revisão de 2026-12-12): todo `Text` do QML tem `textFormat:
+    Text.PlainText` (**regra para texto novo**: o padrão do Qt 6 é AutoText, e um título do
+    Google com HTML viraria rich text, inclusive `<img>` remoto); pastas do app 0700
+    (`paths.private_dir`); canal local em `XDG_RUNTIME_DIR` no Linux (no `/tmp` outro usuário
+    poderia ocupar o nome). Conferido sem achado: SQL só com colunas de listas fixas e
+    valores por parâmetro; subprocessos com lista de argumentos; OAuth com PKCE, `state` e
+    127.0.0.1; token 0600; `about.openUrl` só https e `openLicense` só dentro do projeto.
+  - Dependência: **PySide6-Essentials** (sem os Addons, como o fornax-forge); tudo o que o
+    app usa, inclusive `QtQuick.Dialogs`, está nele (não testado num venv limpo).
+  - **Flatpak: recomendação minha de não fazer** (a confirmar com o usuário): o sandbox esconde os processos e os
+    `.desktop` do sistema ("programas com prioridade"), e a janela por cima/pop-up depende
+    de X11. Linux: AppImage e/ou .deb.
 - **MCP e linha de comando (2026-12-12, pedido do usuário: "tudo que o humano pode fazer, uma
   IA também").** Um catálogo só (`agenda/commands.py`) gera os subcomandos do `agendactl` e as
   ferramentas MCP; **comando novo entra lá, não em dois lugares.** As regras de gravação
@@ -399,16 +444,22 @@ python3 -m unittest discover -s tests   # layout, service, CLI e MCP (banco e XD
 python3 main.py --snapshot /caminho/shot.png --scale 1.0 [--show-mask] [--date AAAA-MM-DD] [--settings [aba|apps|google]]   # renderiza sem tela e sai
 ```
 
-- Bancos de dados: `~/.local/share/AgendaPrototipo/Agenda/`.
-- Preferências (posição, escala, topo e grupo `prefs`): `~/.config/AgendaPrototipo/Agenda.conf`.
-- Lembretes: o app imprime `[lembrete] motivo` no terminal cada vez que pula na tela.
+- Bancos de dados: `~/.local/share/AgendaInsistente/Agenda/` (até a beta.1, `AgendaPrototipo`).
+- Preferências (posição, escala, topo e grupo `prefs`): `~/.config/AgendaInsistente/Agenda.conf`.
+- Registros: `~/.local/share/AgendaInsistente/Agenda/logs/` (`agenda.log`, `erro-*.txt`).
+- Lembretes: o app registra "lembrete: a agenda apareceu"; o motivo (com títulos) só com `--verbose`.
+- Testes e fotos que não devem tocar nos dados reais: `XDG_DATA_HOME`/`XDG_CONFIG_HOME`
+  temporários (uma foto nas pastas reais cria banco novo; a migração tolera banco vazio).
 - Para conferir mudanças visuais, use `--snapshot` e veja o PNG. Não abra a janela real na
   tela do usuário sem necessidade.
 
 ## Arquitetura
 
 ```
-main.py                     inicialização e flags de teste
+main.py                     inicialização, registro (logs), migração das pastas e flags de teste
+agenda/__init__.py          __version__, APP_NAME, HOMEPAGE, AUTHOR
+agenda/logs.py              registro em arquivo, relatórios de erro, faulthandler, mensagens do Qt
+agenda/about.py             About (objeto `about` da aba Sobre): versão, terceiros, copiar informações
 agenda/data.py              SQLite: migrações (PRAGMA user_version), Repository, seed_demo
 agenda/quotes.py            DailyQuotes: frase do dia a partir de data/frases.json
 agenda/prefs.py             Preferences: preferências do usuário (QSettings "prefs"), DEFAULTS
@@ -417,7 +468,8 @@ agenda/blockers.py          tela cheia e programas abertos que impedem o pop-up
 agenda/apps.py              AppCatalog (programas instalados/abertos, seleção) e AppIconProvider
 agenda/layout.py            page_minute, layout_day (linhas, blocos, colunas, +N), parse_time_prefix
 agenda/paths.py             ROOT, setup_identity() (org/app do QSettings), default_db_path(demo),
-                            config_dir() (credenciais do Google)
+                            config_dir(demo) (credenciais do Google), private_dir (0700),
+                            migration_pending/migrate_legacy (AgendaPrototipo → AgendaInsistente)
 agenda/service.py           AgendaService (regras sem Qt, usadas pela tela, CLI e MCP), parse_date,
                             parse_clock, task_view, AgendaError; séries: day_items, overdue_items,
                             upcoming_items, set_repeat, scope="following" (_split_at)
@@ -480,6 +532,10 @@ Regras:
 - **Datas:** `date` é a data local `YYYY-MM-DD` e `start_time` é `HH:MM`.
   A página é o dia do calendário (00:00–24:00); "00:00" como fim = meia-noite (1440).
 - **Dados:** UUID, `updated_at` e `deleted_at` (exclusão lógica). Isso prepara uma futura sincronização.
+- **Texto no QML:** todo `Text` novo leva `textFormat: Text.PlainText` (dados do Google não
+  podem virar HTML).
+- **Registro:** nada de título de tarefa, token ou e-mail em `log.info`/`warning`; isso vai
+  em `log.debug`.
 
 ## Estado atual
 
@@ -524,14 +580,23 @@ Regras:
     deixa a janela vir para frente e ficar por cima com prevenção de roubo de foco, e se
     alternar "por cima" com a janela visível não pisca. Botão "Simular um aviso" nas preferências.
 
-  O roteiro de testes está no README.md.
+  - **1.0.0-beta.1:** a migração das pastas com os dados reais (testada só com cópia em
+    XDG temporário); o PySide6-Essentials num venv limpo; o cliente embutido com outra conta
+    Google (depende de o app estar em Produção); a aba Sobre abrindo arquivos e a pasta no
+    Windows; os caminhos do Windows; nada foi empacotado ainda (o `agendactl mostrar` chama
+    `main.py` com o Python: no pacote isso muda).
+
+  O roteiro de testes está em `docs/ROTEIRO_DE_TESTES.md`.
 
 ## Próximos passos sugeridos
 
 1. Rodar o roteiro de testes no T480 e no Windows e decidir entre GPU e software como padrão.
 2. Ajustes visuais pedidos pelo usuário (espiral, tamanhos, cores).
 3. Definir a próxima leva de funções: desfazer, horário de silêncio dos lembretes.
-4. Empacotamento: Linux (.deb ou AppImage) e Windows (Nuitka ou pyside6-deploy), autostart.
+4. Empacotamento: Windows (Nuitka ou pyside6-deploy, levando `agenda/google_client.json`,
+   `LICENSE`, `licenses/`, `fonts/`, `data/`, `qml/`, `theme/`) e Linux (AppImage/.deb),
+   início automático com o sistema.
+5. Google: publicar em Produção; depois, repositório público + verificação dos escopos.
 
 ## Ambiente do usuário
 

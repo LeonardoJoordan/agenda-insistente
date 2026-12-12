@@ -4,6 +4,7 @@ import PaperKit
 // Ações de texto: o mouse mostra o marca-texto. Em perguntas com navegação
 // pelo teclado, o diálogo controla "marked" para destacar uma única resposta.
 Text {
+    textFormat: Text.PlainText
     id: action
     required property string seedKey
     property bool danger: false

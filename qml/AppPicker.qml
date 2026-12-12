@@ -30,6 +30,7 @@ Item {
         onBack: picker.back()
     }
     Text {
+        textFormat: Text.PlainText
         id: sub
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: heading.bottom
@@ -63,6 +64,7 @@ Item {
             clip: true
             onTextChanged: picker.query = text
             Text {
+                textFormat: Text.PlainText
                 visible: !search.text
                 text: "procurar programa…"
                 font: search.font
@@ -70,6 +72,7 @@ Item {
             }
         }
         Text {
+            textFormat: Text.PlainText
             id: countText
             anchors.right: parent.right
             anchors.baseline: search.baseline
@@ -104,6 +107,7 @@ Item {
             height: (modelData.head ? 40 : 0) + 34
 
             Text {
+                textFormat: Text.PlainText
                 visible: row.modelData.head
                 y: 10
                 text: row.modelData.group
@@ -131,6 +135,7 @@ Item {
                     source: "image://appicon/" + (row.modelData.icon || "application-x-executable")
                 }
                 Text {
+                    textFormat: Text.PlainText
                     x: 66
                     width: parent.width - x
                     anchors.verticalCenter: parent.verticalCenter
@@ -164,6 +169,7 @@ Item {
     }
 
     Text {
+        textFormat: Text.PlainText
         visible: picker.rows.length === 0
         anchors.horizontalCenter: list.horizontalCenter
         y: list.y + 30

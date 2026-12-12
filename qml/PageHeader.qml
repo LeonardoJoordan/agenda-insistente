@@ -16,6 +16,7 @@ Item {
         width: header.style.brandWidth
         height: parent.height
         Text {
+            textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.baseline: parent.top
             anchors.baselineOffset: header.style.titleBaseline
@@ -26,6 +27,7 @@ Item {
             color: theme.palette.title
         }
         Text {
+            textFormat: Text.PlainText
             id: signature
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.baseline: parent.top

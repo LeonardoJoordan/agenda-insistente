@@ -2,6 +2,7 @@ import QtQuick
 import PaperKit
 
 Text {
+    textFormat: Text.PlainText
     id: heading
     font.family: theme.fonts.display
     font.pixelSize: theme.layout.settingsSectionSize

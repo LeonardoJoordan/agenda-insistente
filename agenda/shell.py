@@ -2,6 +2,10 @@
 menu (botão direito e bandeja), "sempre no topo" e o "pular na tela" dos lembretes."""
 from __future__ import annotations
 
+import logging
+
+log = logging.getLogger("agenda.shell")
+
 from PySide6.QtCore import QEvent, QObject, QPointF, QRect, QRectF, QSettings, Qt, QTimer, Property, Signal, Slot
 from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QGuiApplication, QIcon, QPainter, QPen, QPixmap, QRegion
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
@@ -232,7 +236,9 @@ class WindowShell(QObject):
         w = self._win
         if w is None:
             return
-        print(f"[lembrete] {why}")
+        # o motivo pode ter o título da tarefa: no arquivo vai só que apareceu
+        log.info("lembrete: a agenda apareceu")
+        log.debug("lembrete: %s", why)
         self._set_popup(True)
         if not w.isVisible() or w.visibility() == w.Visibility.Minimized:
             w.showNormal()

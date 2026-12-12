@@ -39,6 +39,7 @@ Item {
             HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
         Text {
+            textFormat: Text.PlainText
             id: label
             objectName: "value"
             text: nf.text(nf.value)

@@ -5,6 +5,8 @@ preferências temporários (nada toca a agenda real).
 """
 import json
 import os
+# sem o cliente OAuth embutido (agenda/google_client.json): o teste decide se há cliente
+os.environ["AGENDA_GOOGLE_CLIENT"] = ""
 import subprocess
 import sys
 import tempfile
@@ -59,7 +61,7 @@ class CliTest(Base):
         self.cli("pref", "upcomingMode", "all")
         self.assertEqual(self.cli("prefs")["upcomingMode"]["value"], "all")
         self.cli("pref", "nagIntervalMin", "45", ok=False)
-        conf = os.path.join(self.tmp.name, "cfg", "AgendaPrototipo", "Agenda.conf")
+        conf = os.path.join(self.tmp.name, "cfg", "AgendaInsistente", "Agenda.conf")
         self.assertTrue(os.path.exists(conf))
 
     def test_repeat_and_scope(self):

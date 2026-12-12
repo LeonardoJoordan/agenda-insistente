@@ -4,6 +4,8 @@ Google falso (tests/fakegoogle.py). O que um faz, o outro precisa ver igual.
     python3 -m unittest tests.test_gtwoway
 """
 import os
+# sem o cliente OAuth embutido (agenda/google_client.json): o teste decide se há cliente
+os.environ["AGENDA_GOOGLE_CLIENT"] = ""
 import sys
 import tempfile
 import unittest
@@ -388,6 +390,7 @@ class TwoWayTest(unittest.TestCase):
         class Auth:
             write = False
             def configured(self): return True
+            def client_source(self): return "own"
             def connected(self): return True
             def can_write(self): return self.write
         auth = Auth()

@@ -39,6 +39,7 @@ Item {
         HoverHandler { cursorShape: Qt.PointingHandCursor }
     }
     Text {
+        textFormat: Text.PlainText
         text: agenda.monthLabel
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.baseline: parent.top
@@ -48,6 +49,7 @@ Item {
         color: theme.palette.title
     }
     Text {
+        textFormat: Text.PlainText
         text: agenda.calendarYear
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.baseline: parent.top
@@ -69,6 +71,7 @@ Item {
     Repeater {
         model: ["D", "S", "T", "Q", "Q", "S", "S"]
         delegate: Text {
+            textFormat: Text.PlainText
             required property string modelData
             required property int index
             x: note.gridX + index * note.cellW
@@ -124,6 +127,7 @@ Item {
                 seedKey: "today." + cell.modelData.iso
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: cell.modelData.day
                 font.family: theme.fonts.body

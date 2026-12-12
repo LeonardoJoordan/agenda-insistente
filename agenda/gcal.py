@@ -5,9 +5,11 @@ agenda própria no Google e voltam de lá (agenda/gtwoway.py). As outras agendas
 (principal, feriados…) continuam só leitura, como descrito abaixo.
 
 - Login: OAuth 2.0 de app de desktop (navegador do sistema, retorno em
-  http://127.0.0.1:<porta>, PKCE). O usuário cria o próprio cliente OAuth no
-  Google Cloud e entrega o JSON dele (google_client.json). A autorização fica em
-  google_token.json, só legível pelo usuário (0600). Escopo calendar.readonly.
+  http://127.0.0.1:<porta>, PKCE). O cliente OAuth vem embutido no pacote
+  (agenda/google_client.json, fora do git; ver BUNDLED_CLIENT); quem quiser usa o
+  próprio cliente (google_client.json na pasta de configuração), que tem prioridade.
+  A autorização fica em google_token.json, só legível pelo usuário (0600).
+  Escopos calendar.readonly e calendar.app.created.
 - Leitura: lista de agendas e, das escolhidas, os eventos numa janela (60 dias
   para trás, 400 para a frente), já com as repetições calculadas pelo próprio
   Google (singleEvents=true): "2ª segunda do mês" e exceções vêm exatas. Cada
@@ -54,6 +56,17 @@ WINDOW_PAST_DAYS = 60
 WINDOW_FUTURE_DAYS = 400
 CLIENT_FILE = "google_client.json"
 TOKEN_FILE = "google_token.json"
+
+
+def bundled_client_path() -> Path | None:
+    """Cliente OAuth que vai dentro do pacote (2026-12-12: "instalar e conectar", sem
+    cada pessoa criar o próprio no Google Cloud). Fica fora do git (.gitignore) e é
+    copiado para o pacote na compilação. AGENDA_GOOGLE_CLIENT troca o caminho; vazio =
+    sem cliente embutido (os testes usam isso)."""
+    env = os.environ.get("AGENDA_GOOGLE_CLIENT")
+    if env is not None:
+        return Path(env) if env else None
+    return Path(__file__).with_name(CLIENT_FILE)
 
 PAGE_START_H = 0                 # a página é o dia do calendário: 00:00 …
 PAGE_MINUTES = 24 * 60           # … até 24:00
@@ -159,14 +172,28 @@ class GoogleAuth:
     def token_path(self) -> Path:
         return self.dir / TOKEN_FILE
 
+    def _client_file(self) -> Path | None:
+        """O próprio (pasta de configuração) antes do embutido: o token só renova com o
+        mesmo cliente que o emitiu, e quem já usava um próprio continua com ele."""
+        if self.client_path.exists():
+            return self.client_path
+        b = bundled_client_path()
+        return b if b is not None and b.exists() else None
+
+    def client_source(self) -> str:
+        """"own" (arquivo do usuário), "bundled" (o do pacote) ou "" (nenhum)."""
+        f = self._client_file()
+        return "" if f is None else "own" if f == self.client_path else "bundled"
+
     def configured(self) -> bool:
-        return self.client_path.exists()
+        return self._client_file() is not None
 
     def client(self) -> dict:
-        if not self.configured():
+        f = self._client_file()
+        if f is None:
             raise NotConnected("Falta o cliente OAuth do Google: crie um no Google Cloud (tipo \"App para "
-                               "computador\") e entregue o JSON com `agendactl google cliente ARQUIVO`.")
-        return parse_client(json.loads(self.client_path.read_text(encoding="utf-8")))
+                               "computador\") e entregue o JSON com `agendactl google-cliente ARQUIVO`.")
+        return parse_client(json.loads(f.read_text(encoding="utf-8")))
 
     def set_client(self, src: str | Path) -> None:
         data = json.loads(Path(src).read_text(encoding="utf-8"))
@@ -620,6 +647,7 @@ def status(repo, auth: GoogleAuth) -> dict:
     state = two_way_state(repo, auth)
     return {
         "configured": auth.configured(),
+        "client_source": auth.client_source(),
         "connected": auth.connected(),
         "account": primary["id"] if primary else "",
         "last_sync": min(synced) if synced else "",

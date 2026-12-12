@@ -56,6 +56,7 @@ Item {
         onWidthChanged: ht.place()
         onHeightChanged: ht.place()
         Text {
+            textFormat: Text.PlainText
             id: label
             x: theme.tip.padX; y: theme.tip.padY
             width: Math.min(implicitWidth, theme.tip.maxW)

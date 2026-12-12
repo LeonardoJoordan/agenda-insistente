@@ -92,6 +92,7 @@ Item {
                 rotation: note.angle
                 opacity: 1 - st.veil
                 Text {
+                    textFormat: Text.PlainText
                     id: title
                     x: theme.sticker.padX
                     y: st.h * theme.sticker.glueFraction * 0.75
@@ -109,6 +110,7 @@ Item {
                     color: theme.palette.ink
                 }
                 Text {
+                    textFormat: Text.PlainText
                     id: noteText
                     visible: !note.modelData.more && note.modelData.note !== ""
                     x: title.x
@@ -172,6 +174,7 @@ Item {
                         seedKey: "sticker.list.dot." + row.modelData.itemId
                     }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.left: dot.right; anchors.leftMargin: 6
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter

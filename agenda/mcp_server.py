@@ -14,11 +14,11 @@ import json
 import sys
 import traceback
 
+from . import __version__ as VERSION
 from .commands import BY_NAME, COMMANDS, INSTRUCTIONS, Context
 from .service import AgendaError
 
 SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"]
-VERSION = "0.1.0"
 
 
 def _tool(c) -> dict:
@@ -49,7 +49,7 @@ class Server:
                 result = {
                     "protocolVersion": asked if asked in SUPPORTED else SUPPORTED[0],
                     "capabilities": {"tools": {"listChanged": False}},
-                    "serverInfo": {"name": "agenda", "title": "Agenda flutuante", "version": VERSION},
+                    "serverInfo": {"name": "agenda", "title": "Agenda Insistente", "version": VERSION},
                     "instructions": INSTRUCTIONS,
                 }
             elif method == "ping":

@@ -23,10 +23,12 @@ from .service import AgendaError
 
 def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
-        prog="agendactl", description="Agenda flutuante pela linha de comando (as mesmas ações do MCP).",
+        prog="agendactl", description="Agenda Insistente pela linha de comando (as mesmas ações do MCP).",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Use \"agendactl COMANDO -h\" para os detalhes de cada um.\n"
                "Servidor MCP para IAs: agendactl mcp")
+    from . import __version__
+    ap.add_argument("--version", action="version", version=f"agendactl (Agenda Insistente) {__version__}")
     ap.add_argument("--db", help="caminho do banco SQLite (padrão: o da agenda)")
     ap.add_argument("--demo", action="store_true", help="usar o banco de demonstração")
     ap.add_argument("--json", action="store_true", help="saída em JSON")
@@ -63,6 +65,9 @@ def main(argv: list[str] | None = None) -> int:
     if not getattr(ns, "_cmd", None):
         ap.print_help()
         return 0
+    from . import logs
+    # só no arquivo: a saída do comando (e o stdout do MCP) não se mistura com o registro
+    logs.setup("agendactl", console=False)
     if ns._cmd == "mcp":
         from .mcp_server import serve
         return serve(db=ns.db, demo=ns.demo)

@@ -143,6 +143,7 @@ Item {
         seedKey: ed.seedKey + ".off"
     }
     Text {
+        textFormat: Text.PlainText
         id: timeText
         visible: ed.timeLabel !== "" && ed.hasText
         x: ed.boxSize + 6
@@ -245,6 +246,7 @@ Item {
     // Texto cortado: "…" no fim e a lupa logo depois. Clicar no texto edita
     // (o campo por baixo recebe o clique); clicar na lupa abre o post-it.
     Text {
+        textFormat: Text.PlainText
         id: shownText
         visible: ed.truncated
         x: input.x
@@ -289,6 +291,7 @@ Item {
 
     // "+N": além de 4 colunas, o que sobra fica no banco, sem lugar próprio
     Text {
+        textFormat: Text.PlainText
         id: extraText
         visible: ed.extra > 0 && ed.hasText
         anchors.right: ed.stretchable ? grip.left : ed.repeatRoom ? repeatTool.left : star.left

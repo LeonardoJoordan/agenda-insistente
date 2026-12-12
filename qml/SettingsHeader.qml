@@ -12,6 +12,7 @@ PageHeader {
         width: header.style.dateWidth
         height: parent.height
         Text {
+            textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.baseline: parent.top
             anchors.baselineOffset: header.style.titleBaseline
@@ -32,6 +33,7 @@ PageHeader {
                 seedKey: "settings.back"
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
                 text: header.backLabel
                 font.family: theme.fonts.display

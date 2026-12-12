@@ -131,6 +131,7 @@ Item {
         }
         // só leitura: quando acontece, sem ajuste (cabe na largura do bilhete)
         Text {
+            textFormat: Text.PlainText
             objectName: "zoomWhen"
             visible: zoom.readonly
             anchors.horizontalCenter: parent.horizontalCenter
@@ -166,6 +167,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
+                textFormat: Text.PlainText
                 text: agenda.dayTitle
                 font.family: theme.fonts.display
                 font.pixelSize: 20
@@ -187,6 +189,7 @@ Item {
                 seedKey: "zoom.dot"
             }
             Text {
+                textFormat: Text.PlainText
                 objectName: "zoomSource"
                 text: "Google Agenda" + (zoom.calendar ? " · " + zoom.calendar : "")
                 width: Math.min(implicitWidth, note.width - 70)
@@ -232,6 +235,7 @@ Item {
         }
         // local do evento, logo depois do texto, na linha seguinte da pauta
         Text {
+            textFormat: Text.PlainText
             objectName: "zoomLocation"
             visible: zoom.readonly && zoom.location !== ""
             x: textEdit.x

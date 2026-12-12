@@ -1,4 +1,4 @@
-"""Protótipo da agenda flutuante (PySide6 + Qt Quick).
+"""Agenda Insistente: agenda pessoal flutuante (PySide6 + Qt Quick).
 
 Uso:
   python main.py                 # usa o banco em ~/.local/share/...
@@ -24,7 +24,10 @@ ROOT = Path(__file__).resolve().parent
 
 
 def parse_args():
-    ap = argparse.ArgumentParser(description="Protótipo da agenda flutuante")
+    from agenda import __version__
+    ap = argparse.ArgumentParser(description="Agenda Insistente: agenda pessoal flutuante")
+    ap.add_argument("--version", action="version", version=f"Agenda Insistente {__version__}")
+    ap.add_argument("--verbose", action="store_true", help="mais detalhes no terminal (inclui títulos)")
     ap.add_argument("--db", help="caminho do banco SQLite")
     ap.add_argument("--demo", action="store_true", help="usa um banco de demonstração com dados de exemplo")
     ap.add_argument("--theme", default="default", help="nome do tema em theme/")
@@ -36,7 +39,8 @@ def parse_args():
     ap.add_argument("--show-mask", action="store_true", help="no snapshot, desenhar a máscara em vermelho")
     ap.add_argument("--date", help="abrir neste dia (AAAA-MM-DD), útil com --snapshot")
     ap.add_argument("--settings", nargs="?", const="main",
-                    choices=["main", "aparencia", "agenda", "lembretes", "sincronizacao", "apps", "google"],
+                    choices=["main", "aparencia", "agenda", "lembretes", "sincronizacao", "sobre", "apps",
+                             "google"],
                     help="abrir nas preferências, numa aba (main = a 1ª; google = sincronização; "
                          "apps = lista de programas)")
     return ap.parse_args()
@@ -68,10 +72,11 @@ def main() -> int:
     from PySide6.QtQuick import QQuickWindow
     from PySide6.QtWidgets import QApplication
 
-    from agenda import ipc
+    from agenda import ipc, logs
     from agenda.controller import AgendaController
     from agenda.gsync import GoogleSync
-    from agenda.paths import config_dir, default_db_path, setup_identity
+    from agenda.paths import (config_dir, default_db_path, legacy_server_names, migrate_legacy,
+                              migration_pending, setup_identity)
     from agenda.watch import ExternalWatch
     from agenda.data import Repository, seed_demo
     from agenda.apps import AppCatalog, AppIconProvider
@@ -88,7 +93,29 @@ def main() -> int:
     QQuickWindow.setDefaultAlphaBuffer(True)   # janela com canal alfa (fundo transparente)
     app = QApplication(sys.argv)
     setup_identity()        # mesmas pastas de dados e preferências da linha de comando
+    logs.setup("agenda", verbose=args.verbose)
+    logs.install_qt_handler()
+    logs.set_renderer("software" if args.software else "gpu")
+    log = logs.log
     app.setQuitOnLastWindowClosed(bool(args.snapshot))
+
+    # 1.0.0-beta.1: as pastas passaram de AgendaPrototipo para AgendaInsistente. A versão
+    # antiga aberta é fechada antes de copiar, senão o que ela gravasse depois se perderia.
+    if not args.db and migration_pending():
+        if args.snapshot:
+            log.info("migração das pastas antigas fica para a próxima abertura normal")
+        else:
+            for name in legacy_server_names():
+                if ipc.call(name, "quit", timeout_ms=1500):
+                    log.info("pedi para a versão antiga da agenda fechar")
+                    for _ in range(50):          # até 5 s
+                        time.sleep(0.1)
+                        if ipc.call(name, "status", timeout_ms=300) is None:
+                            break
+            try:
+                migrate_legacy(log.info)
+            except Exception:
+                log.exception("não consegui copiar os dados das pastas antigas")
 
     theme = load_theme(ROOT / "theme" / f"{args.theme}.json", ROOT / "fonts")
 
@@ -98,7 +125,7 @@ def main() -> int:
         # uma instância por banco: se já estiver aberta, ela vem para a frente e esta sai
         r = ipc.call(ipc_name, "show", {"date": args.date} if args.date else {}, timeout_ms=1500)
         if r and r.get("ok"):
-            print("[info] a agenda já está aberta: trazendo para a frente")
+            log.info("a agenda já está aberta: trazendo para a frente")
             return 0
     repo = Repository(db_path)
     if args.demo:
@@ -126,14 +153,17 @@ def main() -> int:
     reminders = Reminders(repo, prefs)
     ctx.setContextProperty("reminders", reminders)
     # Google Agenda: mão única, só leitura (agenda/gcal.py); sincroniza a cada 15 min
-    google = GoogleSync(repo, db_path, config_dir(), on_change=controller.refreshExternal)
+    google = GoogleSync(repo, db_path, config_dir(args.demo and not args.db), on_change=controller.refreshExternal)
     controller.externalRefreshed.connect(google.reload)
     controller.externalRefreshed.connect(google.externalChanged)
     controller.localChanged.connect(google.localChanged)
     ctx.setContextProperty("google", google)
+    from agenda.about import About
+    about = About()
+    ctx.setContextProperty("about", about)
     engine.load(QUrl.fromLocalFile(str(ROOT / "qml" / "Main.qml")))
     if not engine.rootObjects():
-        print("Falha ao carregar o QML", file=sys.stderr)
+        log.critical("falha ao carregar o QML")
         return 1
     win = engine.rootObjects()[0]
     shell.attach(win)
@@ -141,7 +171,8 @@ def main() -> int:
         from PySide6.QtCore import QObject
         win.findChild(QObject, "agendaPage").setProperty("settingsOpen", True)
         settings_page = win.findChild(QObject, "settingsPage")
-        tabs = {"aparencia": 0, "agenda": 1, "lembretes": 2, "apps": 2, "sincronizacao": 3, "google": 3}
+        tabs = {"aparencia": 0, "agenda": 1, "lembretes": 2, "apps": 2, "sincronizacao": 3, "google": 3,
+                "sobre": 4}
         settings_page.setProperty("tab", tabs.get(args.settings, 0))
         if args.settings == "apps":
             app_catalog.refresh()
@@ -188,9 +219,8 @@ def main() -> int:
 
         ipc_server = ipc.IpcServer(ipc_name, on_ipc)
         if not ipc_server.listen():
-            print("[aviso] canal local indisponível: a linha de comando não controla a janela",
-                  file=sys.stderr)
-    print(f"[info] banco: {db_path} | fontes: {theme.fonts} | escala: {shell.scale}")
+            log.warning("canal local indisponível: a linha de comando não controla a janela")
+    log.info("banco: %s | escala: %s", db_path, shell.scale)
 
     if args.bench:
         state = {"first": True}

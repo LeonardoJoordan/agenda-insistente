@@ -11,6 +11,7 @@ usam o canal local (agenda/ipc.py); "show_agenda" abre o app se ele estiver fech
 from __future__ import annotations
 
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -20,7 +21,8 @@ from datetime import date
 from typing import Any, Callable
 
 from . import ipc
-from .paths import ROOT, config_dir, default_db_path, setup_identity
+from .paths import (ROOT, config_dir, default_db_path, legacy_server_names, migrate_legacy,
+                    migration_pending, setup_identity)
 from .service import AgendaError, AgendaService, parse_date, parse_virtual, task_view, virtual_id
 
 WEEKDAYS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira",
@@ -36,6 +38,14 @@ class Context:
         setup_identity()
         self.demo = demo
         self.custom_db = os.path.abspath(db) if db else None
+        # 1.0.0-beta.1: pastas novas (AgendaInsistente). Copia as antigas antes de abrir
+        # o banco, a menos que a versão antiga ainda esteja aberta (ela gravaria lá).
+        self.legacy_open = False
+        if not self.custom_db and migration_pending():
+            if any(ipc.call(n, "status", timeout_ms=500) for n in legacy_server_names()):
+                self.legacy_open = True
+            else:
+                migrate_legacy(logging.getLogger("agenda.cli").info)
         self.db_path = self.custom_db or default_db_path(demo)
         self._svc: AgendaService | None = None
         self._prefs = None
@@ -44,6 +54,9 @@ class Context:
 
     @property
     def svc(self) -> AgendaService:
+        if self.legacy_open:
+            raise AgendaError("A versão antiga da agenda está aberta e os dados ainda não foram copiados "
+                              "para as pastas novas: feche-a (ou abra a versão nova, que a fecha e copia).")
         if self._svc is None:
             from .data import Repository
             self._svc = AgendaService(Repository(self.db_path))
@@ -61,7 +74,7 @@ class Context:
         """Credenciais do Google Agenda (as mesmas do app)."""
         if self._gauth is None:
             from .gcal import GoogleAuth
-            self._gauth = GoogleAuth(config_dir())
+            self._gauth = GoogleAuth(config_dir(self.demo and not self.custom_db))
         return self._gauth
 
     @property

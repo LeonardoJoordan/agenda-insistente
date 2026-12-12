@@ -284,6 +284,7 @@ Item {
     // Título cortado: "…" no fim e a lupa logo depois. Clicar no texto edita
     // (o campo por baixo recebe o clique); clicar na lupa abre o post-it.
     Text {
+        textFormat: Text.PlainText
         id: shownText
         visible: card.truncated
         x: input.x; y: input.y
@@ -337,6 +338,7 @@ Item {
     // "13:00–14:30": embaixo do título ou, em bloco baixo, na frente dele.
     // Durante o arrasto mostra o horário que vai ficar.
     Text {
+        textFormat: Text.PlainText
         id: timeText
         x: card.compact ? box.x + box.width + 6 : input.x
         y: card.compact ? input.y + input.baselineOffset - baselineOffset : input.y + input.height - 3
@@ -348,6 +350,7 @@ Item {
     }
 
     Text {
+        textFormat: Text.PlainText
         id: extraText
         visible: card.block.extra > 0
         anchors.right: repeatTool.left

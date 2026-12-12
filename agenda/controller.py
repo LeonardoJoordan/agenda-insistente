@@ -4,6 +4,10 @@ Nada aqui sabe como as folhas são desenhadas; o QML não sabe de SQL.
 """
 from __future__ import annotations
 
+import logging
+
+log = logging.getLogger("agenda.controller")
+
 import calendar
 from datetime import date, datetime, timedelta
 
@@ -332,7 +336,7 @@ class AgendaController(QObject):
         try:
             self._svc.add(self._selected.isoformat(), title, default_start=row["slotTime"])
         except AgendaError as e:
-            print(f"[agenda] {e}")
+            log.info("recusado: %s", e)
             return
         if index == self._open_line:
             self._open_line = -1          # a coluna aberta virou a tarefa nova
@@ -351,7 +355,7 @@ class AgendaController(QObject):
         try:
             fn()
         except AgendaError as e:
-            print(f"[agenda] {e}")
+            log.info("recusado: %s", e)
         self._after_change()
 
     @Slot(str, result=str)

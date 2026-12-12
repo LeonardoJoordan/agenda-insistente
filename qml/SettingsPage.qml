@@ -4,7 +4,7 @@ import PaperKit
 // Preferências, escritas na própria folha da agenda (a engrenagem vira a página).
 // Tudo grava na hora em `prefs` (QSettings); não há botão de salvar.
 // Divididas em abas, como uma pasta de arquivo (2026-12-12, pedido do usuário):
-// Aparência · Agenda · Lembretes · Sincronização. Ctrl+Tab troca de aba.
+// Aparência · Agenda · Lembretes · Sincronização · Sobre. Ctrl+Tab troca de aba.
 Item {
     id: sp
     signal closeRequested()
@@ -16,12 +16,14 @@ Item {
     // ---- componentes de papel ------------------------------------------
     component FirstTitle: SettingsSection { topPadding: 0 }
     component Hint: Text {
+        textFormat: Text.PlainText
         font.family: theme.fonts.body
         font.pixelSize: sp.hintSize
         color: theme.palette.inkMuted
         wrapMode: Text.WordWrap
     }
     component Label: Text {
+        textFormat: Text.PlainText
         font.family: theme.fonts.body
         font.pixelSize: sp.textSize
         color: theme.palette.ink
@@ -51,6 +53,7 @@ Item {
                     seedKey: "pref." + ch.seedBase + "." + index
                 }
                 Text {
+                    textFormat: Text.PlainText
                     id: optText
                     anchors.centerIn: parent
                     text: modelData.label
@@ -85,12 +88,12 @@ Item {
 
     // ---- conteúdo ------------------------------------------------------
     readonly property real folderPad: 4        // PAD da FolderTabs (folga do traço)
-    readonly property var tabNames: ["Aparência", "Agenda", "Lembretes", "Sincronização"]
+    readonly property var tabNames: ["Aparência", "Agenda", "Lembretes", "Sincronização", "Sobre"]
     property int tab: 0                    // fica guardada enquanto o app está aberto
     property bool pickerOpen: false
     function openPicker() { appCatalog.refresh(); pickerOpen = true }
     function nextTab(d) { tab = (tab + d + tabNames.length) % tabNames.length }
-    onTabChanged: if (tab === 3) google.reload()
+    onTabChanged: { if (tab === 3) google.reload(); if (tab === 4) about.refresh() }
     onVisibleChanged: if (visible && tab === 3) google.reload()
 
     Shortcut {
@@ -161,6 +164,7 @@ Item {
                         width: Math.ceil(tabMetrics.advanceWidth) + 2 * theme.folder.tabPad
                         height: theme.folder.tabHeight
                         Text {
+                            textFormat: Text.PlainText
                             id: tabText
                             anchors.centerIn: parent
                             anchors.verticalCenterOffset: 1
@@ -473,6 +477,7 @@ Item {
                             spacing: 14
                             width: parent.width
                             Text {
+                                textFormat: Text.PlainText
                                 width: Math.min(implicitWidth, parent.width - chooseChip.width - 20)
                                 anchors.verticalCenter: parent.verticalCenter
                                 elide: Text.ElideRight
@@ -538,6 +543,132 @@ Item {
                     }
                     Rectangle {
                         parent: syncView
+                        visible: parent.interactive
+                        color: theme.palette.inkFaint
+                        width: theme.folder.scrollWidth
+                        anchors.right: parent.right
+                        height: parent.height * parent.visibleArea.heightRatio
+                        y: parent.height * parent.visibleArea.yPosition
+                    }
+                }
+
+                // ---------------- Sobre (1.0.0-beta.1): versão, licenças, registros de erro
+                Flickable {
+                    id: aboutView
+                    objectName: "prefSobre"
+                    visible: sp.tab === 4
+                    width: parent.width
+                    height: parent.height
+                    contentWidth: width
+                    contentHeight: aboutCol.implicitHeight
+                    clip: true
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    Column {
+                        id: aboutCol
+                        width: aboutView.width - 10
+                        spacing: theme.folder.rowGap
+
+                        FirstTitle { text: about.appName }
+                        Label {
+                            objectName: "aboutVersion"
+                            text: "versão " + about.version + (about.prerelease ? "  (versão de testes)" : "")
+                        }
+                        Hint {
+                            width: parent.width
+                            text: "Agenda pessoal flutuante, desenhada à mão, que aparece sozinha "
+                                + "quando há o que fazer.\n" + about.copyright
+                        }
+                        MarkerAction {
+                            seedKey: "about.home"
+                            padded: true
+                            text: "página do projeto no GitHub"
+                            onClicked: about.openUrl(about.homepage)
+                        }
+
+                        SettingsSection { text: "Licença" }
+                        Hint {
+                            width: parent.width
+                            text: "Software livre: você pode usar, estudar, modificar e redistribuir sob os termos "
+                                + "da GNU General Public License, versão 3 (GPL-3.0-only). Distribuído SEM "
+                                + "QUALQUER GARANTIA."
+                        }
+                        MarkerAction {
+                            seedKey: "about.gpl"
+                            padded: true
+                            text: "ler a licença (GPL v3)"
+                            onClicked: about.openLicense("LICENSE")
+                        }
+
+                        SettingsSection { text: "Feito com" }
+                        Repeater {
+                            model: about.thirdParty
+                            delegate: Row {
+                                required property var modelData
+                                spacing: 10
+                                Label {
+                                    width: aboutCol.width * 0.52
+                                    elide: Text.ElideRight
+                                    text: modelData.name
+                                }
+                                MarkerAction {
+                                    seedKey: "about.lic." + modelData.name
+                                    text: modelData.license
+                                    anchors.baseline: parent.children[0].baseline
+                                    onClicked: modelData.file ? about.openLicense(modelData.file)
+                                                              : about.openUrl(modelData.url)
+                                }
+                            }
+                        }
+                        Hint {
+                            width: parent.width
+                            text: "O Qt e o PySide6 são usados sob a LGPL v3, como bibliotecas separadas que podem "
+                                + "ser substituídas. O código-fonte deles está em download.qt.io; os detalhes "
+                                + "ficam em THIRD_PARTY_LICENSES.md."
+                        }
+
+                        SettingsSection { text: "Privacidade" }
+                        Hint {
+                            width: parent.width
+                            text: "Suas tarefas ficam neste computador. Só com o Google Agenda conectado elas vão "
+                                + "para a agenda “Agenda Insistente” da sua conta. Nada é enviado a outro lugar, "
+                                + "e os registros de erro ficam aqui, sem títulos de tarefas."
+                        }
+
+                        SettingsSection { text: "Se algo der errado" }
+                        Hint {
+                            width: parent.width
+                            text: (about.reportCount > 0
+                                   ? "Há " + about.reportCount + (about.reportCount === 1 ? " relatório" : " relatórios")
+                                     + " de erro guardado(s). "
+                                   : "Nenhum erro registrado. ")
+                                + "Para relatar um problema, copie as informações abaixo e mande junto com o "
+                                + "que você estava fazendo."
+                        }
+                        Row {
+                            spacing: 18
+                            MarkerAction {
+                                seedKey: "about.copy"
+                                padded: true
+                                text: "copiar as informações"
+                                onClicked: copied.text = about.copyInfo()
+                            }
+                            MarkerAction {
+                                seedKey: "about.logs"
+                                padded: true
+                                text: "abrir a pasta dos registros"
+                                onClicked: about.openLogs()
+                            }
+                        }
+                        Hint { id: copied; text: "" ; visible: text !== "" }
+                        Hint {
+                            width: parent.width
+                            font.pixelSize: sp.hintSize * 0.9
+                            text: about.systemInfo
+                        }
+                    }
+                    Rectangle {
+                        parent: aboutView
                         visible: parent.interactive
                         color: theme.palette.inkFaint
                         width: theme.folder.scrollWidth

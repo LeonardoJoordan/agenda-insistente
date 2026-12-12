@@ -68,6 +68,7 @@ Item {
     }
 
     Text {
+        textFormat: Text.PlainText
         id: hourText
         visible: line.hourLabel !== ""
         text: line.hourLabel

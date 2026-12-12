@@ -1,33 +1,54 @@
-# Agenda flutuante — protótipo técnico (PySide6 + Qt Quick)
+# Agenda Insistente
 
-Objetivo: validar a fundação antes do desenvolvimento definitivo. Este protótipo
-ainda **não** é o app final.
+Agenda pessoal para desktop com cara de caderno de papel desenhado à mão, que **aparece
+sozinha** quando há o que fazer. Na tela ficam só as folhas: a agenda do dia com espiral, o
+calendário do mês e o bilhete das próximas tarefas, sem janela nem barra de título.
 
-## Como rodar
+![Agenda Insistente](docs/captura.png)
 
-Requisitos: Python 3.11+ e PySide6 6.8+. A versão usada no desenvolvimento está em `requirements.txt`.
+**Versão 1.0.0-beta.1 (versão de testes).** Funciona no Linux (X11; testada no Linux Mint
+22.3 com Cinnamon). O Windows 11 está em teste. Wayland não foi testado.
 
-Ambiente virtual (uma vez por máquina):
+- Tarefas por horário, em linhas de meia hora; eventos longos viram blocos que se arrastam e
+  esticam com o mouse.
+- Tarefas importantes (✱), repetição (todo dia, dias da semana, todo mês…), pendentes de dias
+  anteriores.
+- Lembretes: a agenda volta ao primeiro plano em intervalos e antes de cada tarefa, sem
+  atrapalhar tela cheia nem os programas que você escolher.
+- Google Agenda: as tarefas sincronizam nos dois sentidos (casa, trabalho, celular) e as
+  outras agendas da conta aparecem para leitura.
+- Linha de comando (`agendactl`) e servidor MCP: tudo o que se faz na tela, uma IA também faz.
+
+## Como rodar (a partir do código)
+
+Requisitos: Python 3.11 ou mais novo. A versão usada no desenvolvimento é a 3.13, com o
+PySide6-Essentials fixado em `requirements.txt`.
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt        # Windows: .venv\Scripts\pip install -r requirements.txt
-source .venv/bin/activate                         # Windows: .venv\Scripts\activate
+.venv/bin/python main.py                         # Windows: .venv\Scripts\python main.py
 ```
-
-Com o venv ativo, os comandos abaixo usam o Python dele. Sem ativar, use `.venv/bin/python main.py ...`.
 
 ```bash
-python main.py --demo          # banco de demonstração, com tarefas de exemplo
-python main.py                 # banco "real" (~/.local/share/AgendaPrototipo/Agenda/agenda.db)
-python main.py --demo --bench  # mostra o tempo até o 1º quadro e a memória
-python main.py --demo --software   # sem GPU, para comparar
-python main.py --demo --no-mask    # sem máscara de cliques, para comparar
-python -m unittest discover -s tests   # todos os testes (posição, regras, linha de comando, MCP)
+python main.py --demo          # banco de demonstração, com tarefas de exemplo (sem o seu Google)
+python main.py --version       # versão
+python main.py --verbose       # mais detalhes no terminal
+python main.py --demo --software   # desenho sem GPU, para comparar
+python -m unittest discover -s tests   # testes
 ```
 
-No Windows, use `py main.py --demo`. A escala, a posição e o "sempre no topo"
-ficam salvos (QSettings).
+Onde ficam os dados (só o seu usuário lê):
+
+| | Linux | Windows |
+|---|---|---|
+| Banco de dados | `~/.local/share/AgendaInsistente/Agenda/` | `%APPDATA%\AgendaInsistente\Agenda\` |
+| Registros de erro | `~/.local/share/AgendaInsistente/Agenda/logs/` | `%LOCALAPPDATA%\AgendaInsistente\Agenda\logs\` |
+| Google (token) e preferências | `~/.config/AgendaInsistente/` | `%LOCALAPPDATA%\AgendaInsistente\Agenda\` e registro |
+
+Versões de antes da 1.0.0-beta.1 usavam pastas `AgendaPrototipo`. Na primeira abertura, a
+agenda fecha a versão antiga, se estiver aberta, e **copia** os dados para as pastas novas.
+As antigas ficam como cópia de segurança.
 
 ## Como usar
 
@@ -169,41 +190,31 @@ a cada 15 minutos (ou em "sincronizar agora").
   de coisa distante acaba sendo ignorado; o prazo vale para tudo o que aparece ali.
 - Ficam de fora: eventos cancelados, convites que você recusou e "local de trabalho".
 
-### Como ligar (uma vez)
+### Como ligar
 
-Cada pessoa cria o seu próprio acesso no Google Cloud. É gratuito, mas são vários passos.
-Os nomes dos menus mudam com o tempo; confira na tela.
+1. Engrenagem → aba **Sincronização** → **conectar**. O navegador abre; escolha a conta.
+2. Enquanto o Google não terminar a verificação do app, ele mostra o aviso **"O Google não
+   verificou este app"**: clique em **Avançado → Acessar Agenda Insistente (não seguro)**.
+3. Marque as duas permissões: **ler as agendas** (`calendar.readonly`) e **criar e gerenciar
+   só as agendas que o próprio app criou** (`calendar.app.created`). A agenda não pede para
+   mexer nas suas outras agendas.
+4. Escolha quais outras agendas aparecem (a principal já vem marcada).
+5. No outro computador, conecte a mesma conta.
 
-1. Em <https://console.cloud.google.com>, crie um projeto (por exemplo, "Agenda").
-2. Em **APIs e serviços → Biblioteca**, procure **Google Calendar API** e ative.
-3. Em **Google Auth Platform** (antiga "Tela de consentimento OAuth"), configure o app:
-   nome, e-mail de suporte e público **Externo**.
-4. Em **Público-alvo**, clique em **Publicar app** para passar de "Teste" para
-   **Produção**. Em "Teste", a autorização **vence em 7 dias** e a agenda pede para conectar
-   de novo. Não é preciso pedir a verificação do Google para uso próprio.
-5. Em **Clientes → Criar cliente**, escolha o tipo **App para computador** e baixe o JSON.
-6. Na agenda: engrenagem → aba **Sincronização** → "escolher o arquivo JSON…".
-   Ou, no terminal: `./agendactl google-cliente ~/Downloads/client_secret_….json`.
-7. Clique em **conectar**. O navegador abre; escolha a conta. Como o app não é verificado,
-   o Google avisa: clique em **Avançado → Acessar Agenda (não seguro)** e marque as duas
-   permissões: ler as agendas (`calendar.readonly`) e criar/gerenciar só as agendas que o
-   próprio app criou (`calendar.app.created`). A agenda não pede para mexer nas suas outras
-   agendas. Se o Google recusar o pedido, inclua os dois escopos em **Google Auth Platform →
-   Acesso a dados**.
-8. Escolha quais outras agendas aparecem (a principal já vem marcada).
-9. No outro computador, repita 6–7 com **o mesmo JSON** e a mesma conta.
+O acesso usa o cliente OAuth que vai junto com o programa. Quem preferir usar o próprio
+cliente do Google Cloud (tipo "App para computador") pode instalá-lo em "avançado: usar um
+cliente OAuth próprio…", na mesma aba, ou com `agendactl google-cliente ARQUIVO.json`.
 
-O arquivo do cliente e o token ficam em `~/.config/AgendaPrototipo/Agenda/`
-(`google_client.json`, `google_token.json`), legíveis só pelo seu usuário. "Desconectar"
-revoga a autorização no Google, apaga o token e tira os eventos das outras agendas; as
-tarefas ficam aqui, mas param de ir para o Google (conectar de novo à mesma conta continua
-de onde parou).
+O token fica na pasta de configuração (`google_token.json`), legível só pelo seu usuário.
+"Desconectar" revoga a autorização no Google, apaga o token e tira os eventos das outras
+agendas. As tarefas ficam aqui, mas param de ir para o Google; conectar de novo à mesma conta
+continua de onde parou.
 
 Pela linha de comando:
 
 ```bash
 ./agendactl google                          # estado, conta, mão dupla, agendas
-./agendactl google-cliente ARQUIVO.json     # instala o cliente OAuth
+./agendactl google-cliente ARQUIVO.json     # usa um cliente OAuth próprio (opcional)
 ./agendactl google-conectar [--dados juntar|descartar]   # abre o navegador e sincroniza
 ./agendactl google-escolher Trabalho Família [--modo add|remove]
 ./agendactl google-proximas Feriados --modo remove   # agenda fora das Próximas tarefas
@@ -258,42 +269,6 @@ claude mcp add agenda -- /caminho/para/agenda-prototipo/agendactl mcp
 No Claude Desktop ou em outro cliente, o comando é `agendactl mcp` (Windows: `agendactl.cmd mcp`).
 As ferramentas marcam o que só lê e o que apaga (`readOnlyHint`/`destructiveHint`), e
 `--db`/`--demo` funcionam antes de `mcp`.
-
-## Roteiro de testes (anote os resultados)
-
-| # | Teste | Mint (desktop) | Mint (T480) | Windows 11 |
-|---|-------|----------------|-------------|------------|
-| 1 | Só as folhas aparecem; fundo totalmente transparente; sombras suaves | | | |
-| 2 | Clicar no vão entre a agenda e os bilhetes atinge a janela de trás | | | |
-| 3 | Arrastar pelo papel move o app; posição é lembrada ao reabrir | | | |
-| 4 | Canto dobrado muda a escala; após soltar, o desenho fica nítido | | | |
-| 5 | Digitar "ação, você, pôr, fé, à" com teclas mortas (US-intl / ABNT2) | | | |
-| 6 | `--bench`: tempo até o 1º quadro | | | |
-| 7 | `--bench`: memória após 4 s | | | |
-| 8 | CPU parada (top / Gerenciador de Tarefas) ≈ 0% | | | |
-| 9 | Repetir 6–8 com `--software` | | | |
-| 10 | Nitidez com escala do sistema em 125% / 150% | | | |
-| 11 | Google: "escolher o arquivo JSON…" abre o seletor **na frente** da agenda (inclusive com "sempre por cima") | | | |
-| 12 | Google: conectar com conta real (aviso de app não verificado, autorização, volta para a agenda) | | | |
-| 13 | Google: evento criado no celular aparece em até 15 min; apagado no Google some | | | |
-| 14 | Google: uma semana depois, continua conectado (app publicado em Produção) | | | |
-| 15 | Mão dupla: conectar de novo pede a permissão nova; a "Agenda Insistente" aparece no Google | | | |
-| 16 | Tarefa criada aqui aparece no celular em segundos; ✱ deixa amarela; concluir não a tira do celular | | | |
-| 17 | Evento criado no celular na "Agenda Insistente" vira tarefa aqui em até 2 min | | | |
-| 18 | Tarefa que repete: aparece no celular como repetição; mudar/apagar um dia aqui muda só aquele dia lá | | | |
-| 19 | 2º computador: mesma conta e JSON; "juntar" e "usar só o que está no Google" | | | |
-| 20 | Sem internet: gravar, reconectar o cabo, a mudança chega ao Google | | | |
-
-Resultados já medidos no desktop (Mint 22.3, X11, GPU NVIDIA):
-
-| Modo | 1º quadro | Memória (RSS) | CPU parada |
-|------|-----------|---------------|------------|
-| GPU (padrão) | ~0,8 s | ~222 MB | 0 |
-| `--software` | ~0,46 s | ~133 MB | 0 |
-
-A diferença de memória vem em boa parte do driver de vídeo carregado no processo.
-Para um app quase sempre parado, o renderizador por software pode ser o padrão
-mais leve. Isso precisa ser confirmado no T480.
 
 ## Estrutura
 
@@ -352,3 +327,25 @@ Princípios aplicados:
   de um evento é ignorada) e só se lê; eventos de até 60 dias atrás e 400 dias à frente.
   Na agenda das tarefas, dia inteiro e o que passa da meia-noite ficam só leitura. Cada dia mexido de uma repetição antiga custa
   duas consultas ao Google na primeira conexão.
+
+## Privacidade
+
+As tarefas ficam neste computador. Só com o Google Agenda conectado elas vão para a agenda
+"Agenda Insistente" da sua conta; o app não manda dados a nenhum outro lugar e não tem
+telemetria. Detalhes em [docs/PRIVACIDADE.md](docs/PRIVACIDADE.md).
+
+## Relatar um problema
+
+Preferências → **Sobre** → "copiar as informações": copia a versão, o sistema e o último
+relatório de erro. Cole numa issue do GitHub, junto com o que você estava fazendo. Os
+registros ficam na pasta de logs (tabela acima) e não levam títulos de tarefas, tokens nem
+e-mail. Problemas de segurança: veja [SECURITY.md](SECURITY.md).
+
+## Licença
+
+Copyright © 2026 Leonardo Joordan Belisário Lima da Silva.
+
+A Agenda Insistente é software livre sob a **GNU General Public License, versão 3
+exclusivamente** (GPL-3.0-only); veja [LICENSE](LICENSE) e [NOTICE](NOTICE). Componentes de
+terceiros (Qt/PySide6 sob LGPL v3, Python, fontes sob SIL OFL 1.1) mantêm as suas licenças:
+[docs/THIRD_PARTY_LICENSES.md](docs/THIRD_PARTY_LICENSES.md).

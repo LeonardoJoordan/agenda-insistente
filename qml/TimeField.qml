@@ -57,6 +57,7 @@ FocusScope {
             seedKey: field.seedKey + ".mark." + pt.which
         }
         Text {
+            textFormat: Text.PlainText
             id: txt
             text: pt.label
             font.family: theme.fonts.display
@@ -105,6 +106,7 @@ FocusScope {
         id: row
         Part { which: 0; label: field.two(field.hh()) }
         Text {
+            textFormat: Text.PlainText
             text: ":"
             font.family: theme.fonts.display
             font.pixelSize: field.fontSize

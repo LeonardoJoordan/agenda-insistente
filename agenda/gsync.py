@@ -16,6 +16,10 @@ sincronizarem ao mesmo tempo.
 """
 from __future__ import annotations
 
+import logging
+
+log = logging.getLogger("agenda.gsync")
+
 import threading
 import time
 from datetime import date, datetime
@@ -85,6 +89,8 @@ class GoogleSync(QObject):
         return self._when(max(s.get("last_sync") or "", s.get("last_two_way") or ""))
 
     configured = Property(bool, lambda self: self._state.get("configured", False), notify=stateChanged)
+    # de onde vem o cliente OAuth: "bundled" (o do pacote), "own" (arquivo do usuário) ou ""
+    clientSource = Property(str, lambda self: self._state.get("client_source", ""), notify=stateChanged)
     connected = Property(bool, lambda self: self._state.get("connected", False), notify=stateChanged)
     account = Property(str, lambda self: self._state.get("account", ""), notify=stateChanged)
     busy = Property(str, lambda self: self._busy, notify=stateChanged)
@@ -243,7 +249,7 @@ class GoogleSync(QObject):
             # autorização expirada ou revogada: o token não serve mais (conectar de novo)
             self._auth.token_path.unlink(missing_ok=True)
         if err:
-            print(f"[google] {err}")
+            log.warning("google: %s", err)
         self._changed()
 
     def _changed(self) -> None:

@@ -14,15 +14,24 @@ import getpass
 import hashlib
 import json
 import os
+import sys
 
 from PySide6.QtCore import QCoreApplication, QObject
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 
-def server_name(db_path: str) -> str:
+def server_name(db_path: str, prefix: str = "agenda-insistente") -> str:
+    """Nome do canal. No Linux fica em XDG_RUNTIME_DIR (pasta só do usuário, 0700): no
+    /tmp, que é de todos, outro usuário da máquina poderia ocupar o nome antes e
+    responder no lugar do app. No Windows é um pipe nomeado (UserAccessOption).
+    prefix "agenda-prototipo" = o canal das versões antigas (sempre no /tmp)."""
     key = os.path.abspath(db_path).encode()
     user = "".join(c for c in getpass.getuser() if c.isalnum())[:16]
-    return f"agenda-prototipo-{user}-{hashlib.sha1(key).hexdigest()[:10]}"
+    name = f"{prefix}-{user}-{hashlib.sha1(key).hexdigest()[:10]}"
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if prefix == "agenda-insistente" and sys.platform.startswith("linux") and runtime and os.path.isdir(runtime):
+        return os.path.join(runtime, name)
+    return name
 
 
 class IpcServer(QObject):
