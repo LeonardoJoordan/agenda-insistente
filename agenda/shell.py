@@ -267,6 +267,14 @@ class WindowShell(QObject):
 
 
 def _tray_icon() -> QIcon:
+    from .paths import ROOT
+    d = ROOT / "assets" / "icons"
+    icon = QIcon()
+    for name in ("agenda-insistente-256.png", "agenda-insistente.png"):
+        if (d / name).exists():
+            icon.addFile(str(d / name))
+    if not icon.isNull():
+        return icon
     pm = QPixmap(64, 64)
     pm.fill(Qt.transparent)
     p = QPainter(pm)

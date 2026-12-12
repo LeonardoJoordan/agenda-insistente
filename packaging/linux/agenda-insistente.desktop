@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Agenda Insistente
+GenericName=Agenda
+Comment=Agenda pessoal que aparece sozinha na tela
+Exec=AgendaInsistente
+Icon=agenda-insistente
+Terminal=false
+Categories=Office;Calendar;
+Keywords=agenda;tarefas;calendário;lembrete;
+StartupWMClass=Agenda
+StartupNotify=false

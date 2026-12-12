@@ -420,6 +420,20 @@ Item {
                         seedKey: "pref.nag"
                         onToggled: prefs.nagEnabled = !prefs.nagEnabled
                     }
+                    Toggle {
+                        objectName: "autostartToggle"
+                        visible: autostart.available
+                        text: "Abrir a agenda quando o computador ligar"
+                        checked: autostart.enabled
+                        seedKey: "pref.autostart"
+                        onToggled: autostart.setEnabled(!autostart.enabled)
+                    }
+                    Hint {
+                        visible: autostart.error !== ""
+                        width: parent.width
+                        color: theme.palette.accent
+                        text: autostart.error
+                    }
                     Column {
                         spacing: 10
                         opacity: sp.nagOn ? 1.0 : 0.4

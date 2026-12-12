@@ -37,3 +37,6 @@ nuitka-crash-report.xml
 .DS_Store
 Thumbs.db
 .idea/
+
+# Ferramenta do AppImage (baixada à parte)
+/appimagetool

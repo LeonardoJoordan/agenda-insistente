@@ -752,7 +752,8 @@ def run_show(ctx, a):
         if not r.get("ok"):
             raise AgendaError(r.get("error", "o app recusou o pedido"))
         return {"message": "A agenda veio para a frente" + (f", em {args['date']}." if args else ".")}
-    cmd = [sys.executable, str(ROOT / "main.py")]
+    from .autostart import app_command
+    cmd = app_command()
     if ctx.custom_db:
         cmd += ["--db", ctx.custom_db]
     elif ctx.demo:

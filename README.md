@@ -19,6 +19,18 @@ calendário do mês e o bilhete das próximas tarefas, sem janela nem barra de t
   outras agendas da conta aparecem para leitura.
 - Linha de comando (`agendactl`) e servidor MCP: tudo o que se faz na tela, uma IA também faz.
 
+## Instalar
+
+- **Windows 10/11:** baixe `AgendaInsistente-<versão>-instalador.exe` na página de
+  [versões](https://github.com/LeonardoJoordan/agenda-insistente/releases). Não pede
+  administrador. O Windows pode avisar "O Windows protegeu o computador" (o instalador não
+  é assinado): "Mais informações" → "Executar assim mesmo".
+- **Linux:** baixe `AgendaInsistente-<versão>-x86_64.AppImage`, dê permissão de execução
+  (`chmod +x`) e abra. Para abrir junto com o computador: Preferências → Lembretes →
+  "Abrir a agenda quando o computador ligar".
+
+Para compilar os pacotes: [docs/COMPILAR.md](docs/COMPILAR.md).
+
 ## Como rodar (a partir do código)
 
 Requisitos: Python 3.11 ou mais novo. A versão usada no desenvolvimento é a 3.13, com o
@@ -267,6 +279,9 @@ claude mcp add agenda -- /caminho/para/agenda-prototipo/agendactl mcp
 ```
 
 No Claude Desktop ou em outro cliente, o comando é `agendactl mcp` (Windows: `agendactl.cmd mcp`).
+Na versão instalada, o próprio programa faz o papel do `agendactl`: `AgendaInsistente ctl …`
+(AppImage: `./AgendaInsistente-….AppImage ctl …`; Windows: `agendactl.cmd` na pasta do
+programa). Para o MCP, o comando é o executável com os argumentos `ctl mcp`.
 As ferramentas marcam o que só lê e o que apaga (`readOnlyHint`/`destructiveHint`), e
 `--db`/`--demo` funcionam antes de `mcp`.
 
@@ -288,6 +303,10 @@ agenda/cli.py              agendactl (argparse gerado do catálogo)
 agenda/mcp_server.py       servidor MCP (JSON-RPC por stdio)
 agenda/ipc.py, watch.py    canal local com o app aberto; recarga de mudanças externas
 agenda/shell.py            app flutuante: escala, posição, máscara, menu, bandeja
+agenda/autostart.py        abrir com o sistema (Run do Windows, autostart do XDG)
+build.py                   compila com o Nuitka e gera o instalador/AppImage (docs/COMPILAR.md)
+packaging/                 instalador do Windows (Inno Setup) e AppImage do Linux
+assets/icons/              ícone do programa (tools/make_icons.py gera os tamanhos)
 agenda/paperkit/ink.py     geometria "à mão" determinística (ruído semeado)
 agenda/paperkit/items.py   componentes desenhados: folha, espiral, fita, pauta, caixa, ✱…
 agenda/paperkit/theme.py   carregamento do tema e das fontes

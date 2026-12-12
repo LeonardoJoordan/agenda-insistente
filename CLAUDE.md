@@ -415,6 +415,30 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
     127.0.0.1; token 0600; `about.openUrl` só https e `openLicense` só dentro do projeto.
   - Dependência: **PySide6-Essentials** (sem os Addons, como o fornax-forge); tudo o que o
     app usa, inclusive `QtQuick.Dialogs`, está nele (não testado num venv limpo).
+  - **Pacotes (2026-12-12, pedido do usuário: "no Windows só compilar e testar, sem mexer
+    no código").** `build.py` (Nuitka 4.0.7, venv limpo `.venv-build` com
+    `requirements-build.txt`; recusa PySide6 completo/Addons e falta do
+    `google_client.json`, salvo `--sem-google`) → `build/main.dist` → Windows: Inno Setup
+    (`packaging/windows/agenda-insistente.iss`, **por usuário**, sem administrador, AppId
+    fixo `39775DF0-…`; fecha o app com `--sair`; desinstalar pergunta se apaga os dados,
+    desmarcado) / Linux: AppImage (`packaging/linux/build_appimage.sh`, AppRun **sem**
+    `LD_LIBRARY_PATH`/`QT_PLUGIN_PATH` para não vazar ao navegador). Passo a passo em
+    `docs/COMPILAR.md`. O executável também é a CLI: `AgendaInsistente ctl …`
+    (`main.run`); no Windows, `agendactl.cmd` na pasta (o .exe é de janela, console
+    `attach`). Abrir de fora (`agendactl mostrar`, início automático) usa
+    `autostart.app_command()`: AppImage (`$APPIMAGE`) → executável compilado → python +
+    main.py. O PySide6 6.11 traz `Qt.labs.assetdownloader` só estático (.a/.prl/.o) e o
+    Nuitka para nele: `build.py` apaga a pasta do venv de compilação.
+  - **Início com o sistema** (`agenda/autostart.py`, objeto `autostart`, caixa em
+    Preferências → Lembretes; escondida em `--demo`/`--db`/foto). Windows: valor
+    "Agenda Insistente" em `HKCU\…\Run` (o instalador grava o mesmo, marcado, só na 1ª
+    instalação; numa atualização vale o que o usuário escolheu). Linux:
+    `~/.config/autostart/agenda-insistente.desktop`, desligado por padrão; o caminho só é
+    reescrito rodando do AppImage (rodando do código não mexe).
+  - **Ícone:** logo do usuário (feito no ChatGPT) em `assets/icons/`
+    (`tools/make_icons.py` gera 512/256/.ico a partir de `agenda-insistente-fonte.png`);
+    janela, bandeja (o desenho antigo ficou como reserva), instalador. No X11 o WM_CLASS
+    é `Agenda` (nome do app no Qt), por isso `StartupWMClass=Agenda`.
   - **Flatpak: recomendação minha de não fazer** (a confirmar com o usuário): o sandbox esconde os processos e os
     `.desktop` do sistema ("programas com prioridade"), e a janela por cima/pop-up depende
     de X11. Linux: AppImage e/ou .deb.
@@ -441,6 +465,7 @@ python3 main.py --demo --bench      # tempo até o 1º quadro + memória
 python3 main.py --demo --software   # sem GPU
 python3 -m unittest discover -s tests   # layout, service, CLI e MCP (banco e XDG temporários)
 ./agendactl -h                          # linha de comando; ./agendactl mcp = servidor MCP
+.venv-build/bin/python build.py [--sem-pacote]   # pacote do sistema atual (docs/COMPILAR.md)
 python3 main.py --snapshot /caminho/shot.png --scale 1.0 [--show-mask] [--date AAAA-MM-DD] [--settings [aba|apps|google]]   # renderiza sem tela e sai
 ```
 
@@ -491,6 +516,8 @@ agenda/watch.py             ExternalWatch: PRAGMA data_version e mtime do Agenda
 agendactl, agendactl.cmd    lançadores (python do .venv, PYTHONPATH = projeto)
 agenda/controller.py        AgendaController + SlotsModel: estado e regras expostos ao QML;
                             `blocks` (eventos longos), setItemTitle/setDone/setImportant por id
+agenda/autostart.py         início com o sistema (Run/XDG autostart), app_command()
+build.py, packaging/        compilação (Nuitka) e pacotes: Inno Setup, AppImage
 agenda/shell.py             WindowShell: escala, posição, máscara (QWindow.setMask), menu, bandeja,
                             quitApp/hideToTray/minimizeApp, popUp/popupActive (lembretes)
 agenda/paperkit/ink.py      geometria à mão: seed_of, noise1/fbm1, wobble_line, ink_path,
@@ -583,8 +610,10 @@ Regras:
   - **1.0.0-beta.1:** a migração das pastas com os dados reais (testada só com cópia em
     XDG temporário); o PySide6-Essentials num venv limpo; o cliente embutido com outra conta
     Google (depende de o app estar em Produção); a aba Sobre abrindo arquivos e a pasta no
-    Windows; os caminhos do Windows; nada foi empacotado ainda (o `agendactl mostrar` chama
-    `main.py` com o Python: no pacote isso muda).
+    Windows; os caminhos do Windows. **Pacotes:** o build do Linux (Nuitka + AppImage) foi
+    testado aqui; o `build.py` no Windows, o `.iss` (nunca compilado: escrito sem o Inno
+    Setup à mão), o `agendactl.cmd`/MCP com o .exe de janela e o valor Run **não foram
+    testados**.
 
   O roteiro de testes está em `docs/ROTEIRO_DE_TESTES.md`.
 
@@ -593,10 +622,9 @@ Regras:
 1. Rodar o roteiro de testes no T480 e no Windows e decidir entre GPU e software como padrão.
 2. Ajustes visuais pedidos pelo usuário (espiral, tamanhos, cores).
 3. Definir a próxima leva de funções: desfazer, horário de silêncio dos lembretes.
-4. Empacotamento: Windows (Nuitka ou pyside6-deploy, levando `agenda/google_client.json`,
-   `LICENSE`, `licenses/`, `fonts/`, `data/`, `qml/`, `theme/`) e Linux (AppImage/.deb),
-   início automático com o sistema.
-5. Google: publicar em Produção; depois, repositório público + verificação dos escopos.
+4. Compilar e testar o instalador no Windows (`docs/COMPILAR.md`); publicar a versão
+   (GitHub Releases) com o instalador e o AppImage.
+5. Google: verificação dos escopos (Search Console do redirecionando.com.br, vídeo).
 
 ## Ambiente do usuário
 

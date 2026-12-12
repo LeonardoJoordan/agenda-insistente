@@ -17,3 +17,10 @@
 - Dicas ao parar o mouse nos ícones; a ✱ acende com o mouse em cima.
 - Post-its de dia inteiro começam pela direita, com inclinação e posição próprias.
 - Dependência: só o PySide6-Essentials (sem os Addons).
+- Pacotes: instalador do Windows (Inno Setup, por usuário) e AppImage do Linux, gerados por
+  `build.py` (Nuitka). A linha de comando vai junto: `AgendaInsistente ctl …`
+  (`agendactl.cmd` no Windows).
+- "Abrir a agenda quando o computador ligar" (Preferências → Lembretes); no Windows, o
+  instalador já oferece marcado.
+- Ícone do programa (janela, bandeja, instalador).
+- `--sair` fecha a agenda aberta (o instalador usa antes de atualizar).

@@ -9,6 +9,7 @@ Uso:
   python main.py --snapshot x.png [--scale 1.0]   # renderiza sem tela e sai
 
 Linha de comando e MCP (as mesmas ações, sem a tela): ./agendactl -h
+No pacote compilado, o próprio executável: AgendaInsistente ctl -h (e "ctl mcp").
 """
 import time
 
@@ -28,6 +29,8 @@ def parse_args():
     ap = argparse.ArgumentParser(description="Agenda Insistente: agenda pessoal flutuante")
     ap.add_argument("--version", action="version", version=f"Agenda Insistente {__version__}")
     ap.add_argument("--verbose", action="store_true", help="mais detalhes no terminal (inclui títulos)")
+    ap.add_argument("--sair", action="store_true",
+                    help="fechar a agenda aberta e sair (o instalador usa antes de atualizar)")
     ap.add_argument("--db", help="caminho do banco SQLite")
     ap.add_argument("--demo", action="store_true", help="usa um banco de demonstração com dados de exemplo")
     ap.add_argument("--theme", default="default", help="nome do tema em theme/")
@@ -87,12 +90,21 @@ def main() -> int:
     from agenda.paperkit.theme import load_theme
     from agenda.shell import WindowShell
 
+    if args.sair:
+        return quit_running(args)
+
     if args.software:
         from PySide6.QtQuick import QSGRendererInterface
         QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Software)
     QQuickWindow.setDefaultAlphaBuffer(True)   # janela com canal alfa (fundo transparente)
     app = QApplication(sys.argv)
     setup_identity()        # mesmas pastas de dados e preferências da linha de comando
+    app.setApplicationDisplayName("Agenda Insistente")
+    app.setDesktopFileName("agenda-insistente")      # liga a janela ao .desktop (Linux)
+    icon_path = ROOT / "assets" / "icons" / "agenda-insistente.png"
+    if icon_path.is_file():
+        from PySide6.QtGui import QIcon
+        app.setWindowIcon(QIcon(str(icon_path)))
     logs.setup("agenda", verbose=args.verbose)
     logs.install_qt_handler()
     logs.set_renderer("software" if args.software else "gpu")
@@ -161,6 +173,12 @@ def main() -> int:
     from agenda.about import About
     about = About()
     ctx.setContextProperty("about", about)
+    # início com o sistema: na demonstração e nas fotos não mexe no sistema de verdade
+    from agenda import autostart as autostart_mod
+    autostart = autostart_mod.Autostart(available=not (args.demo or args.db or args.snapshot))
+    ctx.setContextProperty("autostart", autostart)
+    if autostart.available:
+        autostart_mod.refresh_path()
     engine.load(QUrl.fromLocalFile(str(ROOT / "qml" / "Main.qml")))
     if not engine.rootObjects():
         log.critical("falha ao carregar o QML")
@@ -257,5 +275,34 @@ def main() -> int:
     return app.exec()
 
 
+def quit_running(args) -> int:
+    """--sair: pede para a agenda aberta (banco real, de demonstração ou --db) fechar e
+    espera até 10 s. Sai com 0 se não havia nenhuma aberta ou se ela fechou."""
+    from PySide6.QtCore import QCoreApplication
+    from agenda import ipc
+    from agenda.paths import default_db_path, legacy_server_names
+    QCoreApplication.instance() or QCoreApplication(sys.argv[:1])
+    db_path = os.path.abspath(args.db) if args.db else default_db_path(args.demo)
+    names = [ipc.server_name(db_path)] + ([] if args.db else legacy_server_names())
+    for name in names:
+        if ipc.call(name, "quit", timeout_ms=1500):
+            for _ in range(100):
+                time.sleep(0.1)
+                if ipc.call(name, "status", timeout_ms=300) is None:
+                    break
+            else:
+                return 1
+    return 0
+
+
+def run() -> int:
+    # No pacote compilado não há o lançador agendactl: "AgendaInsistente ctl …" é a linha
+    # de comando (e "ctl mcp", o servidor MCP), com o mesmo catálogo de comandos.
+    if len(sys.argv) > 1 and sys.argv[1] in ("ctl", "agendactl"):
+        from agenda.cli import main as cli_main
+        return cli_main(sys.argv[2:])
+    return main()
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run())
