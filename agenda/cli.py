@@ -59,7 +59,26 @@ def _parser() -> argparse.ArgumentParser:
     return ap
 
 
+def _utf8_stdio() -> None:
+    """Entrada e saída sempre em UTF-8. No Windows, em pipe, o Python usa a página de
+    código local (cp1252): o MCP (UTF-8 por definição) caía ao escrever "✱" e gravava
+    "Remédio" como "RemÃ©dio". No console e no Linux já é UTF-8: não muda nada.
+    newline="\\n": o MCP separa mensagens por "\\n" (sem isso o Windows manda "\\r\\n")."""
+    for name in ("stdin", "stdout", "stderr"):
+        stream = getattr(sys, name, None)
+        if stream is None or not hasattr(stream, "reconfigure"):
+            continue
+        try:
+            if name == "stdin":
+                stream.reconfigure(encoding="utf-8")
+            else:
+                stream.reconfigure(encoding="utf-8", newline="\n")
+        except (ValueError, OSError):
+            pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _utf8_stdio()
     ap = _parser()
     ns = ap.parse_args(argv)
     if not getattr(ns, "_cmd", None):

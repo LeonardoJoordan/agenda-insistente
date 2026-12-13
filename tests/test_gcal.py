@@ -177,6 +177,7 @@ class SyncTest(unittest.TestCase):
             gcal.sync(self.repo, self.api, date(2026, 12, 12), "agora")
         self.assertIn("7 dias", str(cm.exception))
 
+    @unittest.skipIf(sys.platform == "win32", "permissão POSIX (no Windows o AppData já é do usuário)")
     def test_token_file_is_private(self):
         mode = os.stat(self.dir / gcal.TOKEN_FILE).st_mode & 0o777
         self.assertEqual(mode, 0o600)
@@ -377,5 +378,5 @@ class GoogleSyncTest(unittest.TestCase):
         self.assertIn("Não consegui", self.gs.setClientFile(str(bad)))
         good = self.dir / "desk.json"
         good.write_text(json.dumps({"installed": {"client_id": "N", "client_secret": "S2"}}))
-        self.assertEqual(self.gs.setClientFile("file://" + str(good)), "")
+        self.assertEqual(self.gs.setClientFile(good.as_uri()), "")     # file:///C:/… no Windows
         self.assertEqual(self.auth.client()["client_id"], "N")

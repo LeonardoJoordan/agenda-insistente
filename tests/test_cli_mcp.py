@@ -28,7 +28,8 @@ class Base(unittest.TestCase):
 
     def cli(self, *args, ok=True):
         p = subprocess.run([sys.executable, "-m", "agenda.cli", "--db", self.db, "--json", *args],
-                           capture_output=True, text=True, env=self.env, cwd=self.tmp.name, timeout=60)
+                           capture_output=True, text=True, encoding="utf-8",
+                           env=self.env, cwd=self.tmp.name, timeout=60)
         if ok:
             self.assertEqual(p.returncode, 0, p.stderr)
             return json.loads(p.stdout)
@@ -61,8 +62,9 @@ class CliTest(Base):
         self.cli("pref", "upcomingMode", "all")
         self.assertEqual(self.cli("prefs")["upcomingMode"]["value"], "all")
         self.cli("pref", "nagIntervalMin", "45", ok=False)
-        conf = os.path.join(self.tmp.name, "cfg", "AgendaInsistente", "Agenda.conf")
-        self.assertTrue(os.path.exists(conf))
+        if sys.platform != "win32":       # no Windows o QSettings grava no registro (não isola)
+            conf = os.path.join(self.tmp.name, "cfg", "AgendaInsistente", "Agenda.conf")
+            self.assertTrue(os.path.exists(conf))
 
     def test_repeat_and_scope(self):
         t = self.cli("nova", "08:00 Remédio", "--data", "2030-03-04")["task"]       # segunda
@@ -92,8 +94,10 @@ class CliTest(Base):
 class McpTest(Base):
     def rpc(self, *msgs):
         p = subprocess.run([sys.executable, "-m", "agenda.cli", "--db", self.db, "mcp"],
-                           input="".join(json.dumps(m) + "\n" for m in msgs),
-                           capture_output=True, text=True, env=self.env, cwd=self.tmp.name, timeout=60)
+                           # UTF-8 de verdade, como um cliente MCP (não "é")
+                           input="".join(json.dumps(m, ensure_ascii=False) + "\n" for m in msgs),
+                           capture_output=True, text=True, encoding="utf-8",
+                           env=self.env, cwd=self.tmp.name, timeout=60)
         self.assertEqual(p.stderr, "")
         return {r["id"]: r for r in map(json.loads, p.stdout.splitlines())}
 
