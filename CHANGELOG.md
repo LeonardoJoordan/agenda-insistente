@@ -1,5 +1,37 @@
 # Mudanças
 
+## 1.1.0 (13/12/2026)
+
+- Tamanho da letra das tarefas em Preferências → Aparência (12 a 24). As linhas acompanham
+  a letra; se o horário do dia não couber na folha, a agenda ganha barra de rolagem (roda do
+  mouse ou arrastar a barra).
+- Quando a agenda aparece, ela rola até a hora atual, deixando à vista o que ainda vem.
+- O tamanho da agenda na tela saiu do menu da bandeja e foi para Preferências → Aparência.
+  Ao mudar o tamanho (ou com Ctrl + e Ctrl −), a agenda cresce em volta do mouse: as setas
+  ‹ › ficam embaixo dele, sem precisar reposicionar a cada clique.
+- "Linhas por hora: automático" saiu: com a rolagem, a agenda usa sempre 2 linhas por hora,
+  a não ser que você escolha 1.
+- Cutucadas: se a agenda passa 4 h sem aparecer nem ser usada, ela aparece "do nada" com
+  um post-it amarelo e uma frase curta (50 frases, que se revezam); sem uso, outra 6 h
+  depois. No máximo 2 por dia, só dentro do horário do dia, nunca com tela cheia ou programa
+  com prioridade. "anotar agora" leva à linha da hora atual de hoje.
+- Escolher "Mostrar a agenda a cada → nunca" ou desmarcar "Ligar os lembretes" abre um
+  post-it que pergunta se é isso mesmo, com uma birra diferente a cada vez (12). Respostas:
+  sim, não (vem marcado) e, na versão instalada, desinstalar (Windows: abre o
+  desinstalador; AppImage: apaga o arquivo, os dados ficam).
+- "Nunca" agora quer dizer: sem aparecer a cada X horas e sem cutucadas. O aviso antes de
+  cada tarefa continua; para desligar tudo, desmarque "Ligar os lembretes".
+- Não incomodar: um programa com prioridade segura a agenda só enquanto está em uso.
+  Minimizou, trocou de janela ou fechou, ela aparece em seguida.
+- O bilhete "Próximas tarefas" tem o seletor "todas | importantes" embaixo do título (saiu
+  das preferências).
+- Os post-its abrem cada vez num lugar e num ângulo um pouco diferentes.
+- "Simular uma cutucada" em Preferências → Lembretes.
+- Linha de comando e MCP no Windows: entrada e saída sempre em UTF-8 (o MCP caía ao listar
+  as ferramentas e gravava acentos errado).
+- Testes: `AGENDA_HOME` põe dados, registros e preferências numa pasta só; no Windows os
+  testes mexiam nas preferências reais (registro).
+
 ## 1.0.0-beta.1 (12/12/2026): primeira versão de testes
 
 - Google Agenda: o programa leva o cliente OAuth do projeto; quem instala só conecta a conta.

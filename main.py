@@ -41,11 +41,16 @@ def parse_args():
     ap.add_argument("--snapshot", help="renderizar fora da tela para este PNG e sair")
     ap.add_argument("--show-mask", action="store_true", help="no snapshot, desenhar a máscara em vermelho")
     ap.add_argument("--date", help="abrir neste dia (AAAA-MM-DD), útil com --snapshot")
+    ap.add_argument("--font-size", type=int, choices=range(12, 25), metavar="12-24",
+                    help="tamanho da letra das tarefas (útil com --snapshot, que não lê as preferências)")
     ap.add_argument("--settings", nargs="?", const="main",
                     choices=["main", "aparencia", "agenda", "lembretes", "sincronizacao", "sobre", "apps",
                              "google"],
                     help="abrir nas preferências, numa aba (main = a 1ª; google = sincronização; "
                          "apps = lista de programas)")
+    ap.add_argument("--note", choices=["cutucada", "nunca", "desligar"],
+                    help="só com --snapshot: abrir a cutucada ou o post-it de \"nunca aparecer\" "
+                         "(nunca = escolheu \"nunca\"; desligar = desmarcou os lembretes)")
     return ap.parse_args()
 
 
@@ -155,15 +160,33 @@ def main() -> int:
 
     engine = QQmlApplicationEngine()
     ctx = engine.rootContext()
-    ctx.setContextProperty("theme", theme.to_qml())
+    if args.font_size:                          # fotos de teste (o --snapshot não lê as preferências)
+        prefs.fontSize = args.font_size
+    # tamanho da letra (Preferências → Aparência): o tema reescala os tamanhos da pauta e
+    # as ligações do QML se refazem ao trocar o mapa (só nessa hora: é uma troca cara)
+    ctx.setContextProperty("theme", theme.to_qml(prefs.fontSize))
+    prefs.fontSizeChanged.connect(lambda: ctx.setContextProperty("theme", theme.to_qml(prefs.fontSize)))
     ctx.setContextProperty("agenda", controller)
     ctx.setContextProperty("shell", shell)
     ctx.setContextProperty("prefs", prefs)
     app_catalog = AppCatalog(prefs)
     ctx.setContextProperty("appCatalog", app_catalog)
     engine.addImageProvider("appicon", AppIconProvider())
-    reminders = Reminders(repo, prefs)
+    # cutucadas: a frase muda a cada vez; o contador fica nas preferências (não na foto)
+    from agenda.nudges import Nudges
+    from PySide6.QtCore import QSettings
+    reminders = Reminders(repo, prefs, nudges=Nudges(ROOT / "data" / "cutucadas.json"),
+                          store=None if args.snapshot else QSettings())
     ctx.setContextProperty("reminders", reminders)
+    from agenda.nudges import Sulks           # birras do "Ei! Espera aí." (NeverAsk.qml)
+    sulks = Sulks(ROOT / "data" / "birras.json", store=None if args.snapshot else QSettings())
+    ctx.setContextProperty("sulks", sulks)
+    # desinstalar pelo post-it "nunca aparecer": não na demonstração, --db nem foto
+    from agenda.uninstall import Uninstaller
+    # (na foto do post-it, finge o desinstalador do Windows para a opção aparecer)
+    uninstaller = Uninstaller(available=not (args.demo or args.db or args.snapshot), quit_app=shell.quitApp,
+                              preview="windows" if args.snapshot and args.note in ("nunca", "desligar") else "")
+    ctx.setContextProperty("uninstaller", uninstaller)
     # Google Agenda: mão única, só leitura (agenda/gcal.py); sincroniza a cada 15 min
     google = GoogleSync(repo, db_path, config_dir(args.demo and not args.db), on_change=controller.refreshExternal)
     controller.externalRefreshed.connect(google.reload)
@@ -195,9 +218,21 @@ def main() -> int:
         if args.settings == "apps":
             app_catalog.refresh()
             settings_page.setProperty("pickerOpen", True)
+    if args.snapshot and args.note:             # depois do 1º quadro: o véu das folhas é animado
+        from PySide6.QtCore import QObject, QMetaObject, Q_ARG
+
+        def open_note():
+            if args.note == "cutucada":
+                QMetaObject.invokeMethod(win.findChild(QObject, "nudge"), "open",
+                                         Q_ARG("QVariant", reminders._nudges.pick(0)))
+            else:
+                QMetaObject.invokeMethod(win.findChild(QObject, "neverAsk"), "ask",
+                                         Q_ARG("QVariant", args.note == "nunca"))
+        QTimer.singleShot(150, open_note)
     if not args.snapshot:                       # o diferencial: a agenda aparece sozinha
         reminders.popRequested.connect(shell.popUp)
         shell.userSawWindow.connect(reminders.noteSeen)
+        controller.localChanged.connect(reminders.noteSeen)     # gravou algo na tela = usou
         reminders.start()
         google.start()
 

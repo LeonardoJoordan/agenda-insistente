@@ -1,4 +1,5 @@
 """python -m unittest tests.test_layout"""
+import math
 import unittest
 
 from agenda.layout import (LINE_COUNT, is_block, layout_day, lines_per_hour, page_minute,
@@ -162,13 +163,44 @@ class OneLinePerHour(unittest.TestCase):
         self.assertEqual(time_range_label("07:30", "08:15", 60), "07:30")
         self.assertFalse(is_block("07:30", "08:15", 60))
 
-    def test_automatic_choice(self):
-        room = 760
-        self.assertEqual(lines_per_hour((360, 1440), room), 2)               # 06–24: 21 px por linha
-        self.assertEqual(lines_per_hour((0, 1440), room), 1)                 # 00–24: 15,8 px, apertado
-        self.assertEqual(lines_per_hour((360, 1440), room, scale=0.65), 1)   # tela pequena
-        self.assertEqual(lines_per_hour((480, 1200), room, scale=0.65), 2)   # 08–20 cabe
-        self.assertEqual(lines_per_hour((0, 1440), room, choice=2), 2)       # escolha manual
+    def test_lines_per_hour_choice(self):
+        # desde a 1.1.0 a pauta rola: o antigo "automático" (0) vale 2
+        self.assertEqual(lines_per_hour(0), 2)
+        self.assertEqual(lines_per_hour(2), 2)
+        self.assertEqual(lines_per_hour(1), 1)
+
+
+class ThemeFontSize(unittest.TestCase):
+    """Preferência "letra das tarefas": o tema reescala só os tokens de type.scaled."""
+
+    def setUp(self):
+        import json
+        from pathlib import Path
+        from agenda.paperkit.theme import Theme
+        data = json.loads((Path(__file__).resolve().parent.parent / "theme" / "default.json")
+                          .read_text(encoding="utf-8"))
+        self.theme = Theme(data, {"title": "x", "display": "x", "body": "x"})
+
+    def test_base_size_changes_nothing(self):
+        base = self.theme.base_font_size()
+        self.assertEqual(self.theme.to_qml(base), self.theme.to_qml())
+
+    def test_scaled_keys_follow_the_font(self):
+        base, big = self.theme.to_qml(), self.theme.to_qml(21)        # 21/14 = 1,5
+        self.assertEqual(big["layout"]["bodySize"], 21)
+        self.assertEqual(big["layout"]["hourColumn"], 93)            # inteiro continua inteiro
+        self.assertAlmostEqual(big["layout"]["linePitch"], base["layout"]["linePitch"] * 1.5)
+        self.assertEqual(big["erase"]["iconSize"], round(base["erase"]["iconSize"] * 1.5))
+        # o resto da folha não muda: cabeçalho, calendário, preferências
+        self.assertEqual(big["layout"]["firstLineY"], base["layout"]["firstLineY"])
+        self.assertEqual(big["layout"]["calendarDaySize"], base["layout"]["calendarDaySize"])
+        self.assertEqual(big["layout"]["settingsTextSize"], base["layout"]["settingsTextSize"])
+
+    def test_scaled_keys_exist(self):
+        q = self.theme.to_qml()
+        for section, keys in self.theme.section("type")["scaled"].items():
+            for k in keys:
+                self.assertIn(k, q[section], f"{section}.{k} não existe no tema")
 
 
 class Parse(unittest.TestCase):
@@ -192,3 +224,21 @@ class Parse(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScaleAround(unittest.TestCase):
+    """O tamanho muda em volta do mouse (1.1.0): o ponto sob ele não anda."""
+
+    def test_point_under_mouse_stays(self):
+        from agenda.shell import anchored_geometry
+        canvas = (1240, 1025)
+        x, y, s = 100, 100, 0.5
+        ax, ay = 400, 300                       # o mouse no ‹ › do tamanho
+        p = ((ax - x) / s, (ay - y) / s)        # ponto do desenho sob o mouse
+        for s1 in (0.55, 0.6, 0.65, 1.0, 1.8, 1.2, 0.5):
+            x, y, w, h = anchored_geometry(x, y, s, s1, ax, ay, canvas)
+            s = s1
+            self.assertAlmostEqual(x + p[0] * s, ax, delta=1.0)
+            self.assertAlmostEqual(y + p[1] * s, ay, delta=1.0)
+            self.assertEqual((w, h), (math.ceil(1240 * s), math.ceil(1025 * s)))
+        self.assertLessEqual(abs(x - 100) + abs(y - 100), 2)   # volta ao lugar, sem deriva

@@ -23,7 +23,8 @@ Item {
     property int viewY: 2026
     property int viewM: 0                 // 0–11, como no Date do JS
 
-    function open() { editId = ""; confirmAction = ""; shown = true }
+    PostItJitter { id: jit }       // nunca cai no mesmo lugar (theme.postit)
+    function open() { editId = ""; confirmAction = ""; jit.shuffle(); shown = true }
     function close() { shown = false; editId = "" }
 
     function two(n) { return (n < 10 ? "0" : "") + n }
@@ -116,6 +117,8 @@ Item {
         width: theme.pending.noteW
         height: theme.pending.noteH
         anchors.centerIn: parent
+        anchors.horizontalCenterOffset: jit.dx
+        anchors.verticalCenterOffset: jit.dy
 
         MouseArea { anchors.fill: parent; onClicked: note.forceActiveFocus() }  // não fecha
 
@@ -131,7 +134,7 @@ Item {
             width: 150; height: 46
             anchors.horizontalCenter: parent.horizontalCenter
             y: -24
-            angle: -1.4
+            angle: -1.4 + 2 * jit.da     // a fita também cai diferente
             seedKey: "tape.pending"
         }
 

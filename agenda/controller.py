@@ -32,15 +32,6 @@ from .service import SNAP_MINUTES  # noqa: E402  arrastar/esticar anda de 5 em 5
 UPCOMING_LIMIT = 6        # padrão; o bilhete ajusta pelo número de linhas que cabem
 
 
-def _theme_layout() -> dict:
-    """Tokens de layout do tema (limites da linha); vazio sem tema carregado (testes)."""
-    try:
-        from .paperkit.theme import current_theme
-        return current_theme().section("layout")
-    except Exception:
-        return {}
-
-
 def _google_fields(it: dict, off: bool = False) -> dict:
     """O que a tela precisa saber de um item: só leitura e cor da agenda (Google), e se
     o horário está fora do lugar (fora da faixa do dia, ou cortado na meia-noite)."""
@@ -151,10 +142,7 @@ class AgendaController(QObject):
         self._upcoming: list[dict] = []
         self._upcoming_limit = UPCOMING_LIMIT
         self._pending: list[dict] = []
-        # faixa do dia e linhas por hora (agenda/layout.py): a tela informa a altura
-        # disponível para as linhas (lineRoom) e a escala da janela (screenScale)
-        self._line_room = 760.0
-        self._screen_scale = 1.0
+        # faixa do dia e linhas por hora (agenda/layout.py); a altura da linha é da tela
         self._view_range = DEFAULT_VIEW
         self._lph = 2
         self._compute_view()
@@ -222,10 +210,7 @@ class AgendaController(QObject):
             choice = self._prefs.get("linesPerHour")
         else:
             view, choice = DEFAULT_VIEW, 0
-        lay = _theme_layout()
-        lph = lines_per_hour(view, self._line_room, scale=self._screen_scale,
-                             min_pitch=float(lay.get("minLinePitch", 17)),
-                             min_px=float(lay.get("minLinePx", 15)), choice=choice)
+        lph = lines_per_hour(choice)
         if (view, lph) == (self._view_range, self._lph):
             return False
         self._view_range, self._lph = view, lph
@@ -237,24 +222,6 @@ class AgendaController(QObject):
             self._split = set()
             self.viewChanged.emit()
             self._load_day()
-
-    def _get_line_room(self):
-        return self._line_room
-
-    def _set_line_room(self, v):
-        v = float(v)
-        if v > 0 and abs(v - self._line_room) > 0.5:
-            self._line_room = v
-            self._update_view()
-
-    def _get_screen_scale(self):
-        return self._screen_scale
-
-    def _set_screen_scale(self, v):
-        v = float(v)
-        if v > 0 and abs(v - self._screen_scale) > 1e-3:
-            self._screen_scale = v
-            self._update_view()
 
     selectedDate = Property(str, _selected_iso, notify=dayChanged)
     dayTitle = Property(str, _day_title, notify=dayChanged)
@@ -280,8 +247,6 @@ class AgendaController(QObject):
     viewEnd = Property(int, lambda self: self._view_range[1], notify=viewChanged)
     lineCount = Property(int, lambda self: (self._view_range[1] - self._view_range[0]) * self._lph // 60,
                          notify=viewChanged)
-    lineRoom = Property(float, _get_line_room, _set_line_room, notify=viewChanged)
-    screenScale = Property(float, _get_screen_scale, _set_screen_scale, notify=viewChanged)
     monthLabel = Property(str, _month_label, notify=calendarChanged)
     calendarYear = Property(str, lambda self: str(self._view[0]), notify=calendarChanged)
     calendarCells = Property("QVariantList", _get_cells, notify=calendarChanged)

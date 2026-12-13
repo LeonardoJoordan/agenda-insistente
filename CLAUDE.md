@@ -194,6 +194,63 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
   5/15/30), não incomodar com tela cheia ou com "programas com prioridade" (`agenda/blockers.py`,
   sem dependências: /proc e xprop no Linux, tasklist e SHQueryUserNotificationState no Windows),
   e aparecer assim que o bloqueio acabar. Na dúvida, os bloqueios deixam aparecer.
+  **Programa com prioridade bloqueia só enquanto é a janela em uso (1.1.0, 2026-12-13,
+  pedido do usuário):** minimizar, trocar de janela ("parou a videoaula para abrir o
+  Spotify") ou fechar libera, e a agenda aparece em seguida. `blockers.foreground_names`:
+  Windows = GetForegroundWindow → processo (user32/kernel32 por ctypes, ~1 ms; medido aqui);
+  X11 = `_NET_ACTIVE_WINDOW` → `_NET_WM_PID` (/proc) + `WM_CLASS`. Sem saber a janela ativa
+  (Wayland, sem xprop) vale a regra antiga, estar aberto. Com um aviso segurado, o
+  `Reminders` confere a cada 3 s (`DEFERRED_MS`), não só no tique de 20 s. Não verificado:
+  apps UWP no Windows (a janela é do ApplicationFrameHost) e Flatpak no X11 (pid do sandbox).
+  **"Mostrar a agenda a cada → nunca" (revisto em 2026-12-13, o usuário tinha entendido
+  errado antes):** `nagIntervalMin` 0 = sem as aparições a cada X horas e sem as cutucadas;
+  o aviso antes de cada tarefa continua. Desligar tudo é desmarcar "Ligar os lembretes".
+- **Cutucadas (1.1.0, 2026-12-13, pedido do usuário).** Mesmo sem nada por fazer, a agenda
+  aparece "do nada" para a pessoa não esquecer que tem agenda: 4 h sem aparecer nem ser usada
+  (`NUDGE_FIRST`; uso = ativar a janela ou gravar algo, `controller.localChanged` →
+  `noteSeen`; aparecer por outro motivo também zera), e, se seguir sem uso, mais uma 6 h
+  depois (`NUDGE_AGAIN`). No máximo 2 por dia, só dentro de `dayStart`–`dayEnd`, nunca com
+  "nunca" nem com bloqueio (espera; não conta). Post-it amarelo `NudgeNote.qml` (tokens
+  `nudge`), "Psiu!" + frase + "— sua agenda"; "anotar agora" = `DailyPage.writeNow()` (hoje,
+  linha da hora atual); "agora não"/Esc/clicar fora fecha; não fecha ao perder o foco.
+  Frases em `data/cutucadas.json` (50, curtas, originais, neutras em gênero; divertidas e às
+  vezes sarcásticas), escolhidas por `agenda/nudges.py` com passo primo sobre um contador
+  guardado em `QSettings` (`nudge/count`). Testes em `tests/test_reminders.py`.
+  Obs.: como o `popUp` ativa a janela, clicar no post-it já conta como uso; na prática a 2ª
+  cutucada costuma vir 4 h depois, não 6 h (não verificado na tela real).
+- **"Quer mesmo que eu pare de te lembrar?" (1.1.0, pedido do usuário; refeito em
+  2026-12-13).** Escolher "Mostrar a agenda a cada → nunca" **ou** desmarcar "Ligar os
+  lembretes" abre `NeverAsk.qml` (post-it vermelho, tokens `never`). **Pergunta clara em
+  cima, birra embaixo, respostas que dizem o que acontece** (o usuário rejeitou "Ah, é
+  assim?" como pergunta e "pode parar de insistir" como resposta: "se tive que fazer força
+  pra entender, tem gente que não vai entender"). Pergunta fixa: "Quer mesmo que eu pare de
+  te lembrar?" (nunca) / "Quer mesmo desligar todos os meus avisos?" (caixa). A birra tem
+  personalidade, não informa (ressentida, provocativa: "Depois não vem reclamar que vive
+  esquecendo as coisas."): `data/birras.json` (12; metade sugere desinstalar,
+  `"desinstalar": true`, só quando dá para desinstalar), objeto `sulks`
+  (`agenda/nudges.Sulks`, contador `never/count`). Respostas: "sim, só me avise na hora das
+  tarefas" (nunca: `nagIntervalMin` 0; "sim, pode parar" se o aviso por tarefa está
+  desligado) ou "sim, desligar todos os avisos" (caixa: `nagEnabled` falso); "não, pode
+  continuar me lembrando" (vem marcado); "não quero mais: desinstalar a agenda" (2º clique
+  confirma; o aviso "o Windows ainda vai confirmar…" só com ela escolhida, com o lugar
+  reservado para o post-it não mudar de altura). **Marca-texto vermelho**
+  (`never.dangerMarker`) no "sim" e no desinstalar, azul no "não": o mesmo azul em todas
+  confundia. Desinstalar: **só na versão instalada** (Windows compilado = abre o
+  desinstalador do Inno, `UninstallString` do AppId; ele confirma, fecha a agenda com
+  `--sair` e pergunta pelos dados); AppImage = desliga o início automático, apaga o
+  `.AppImage` e encerra (dados ficam; escolha do usuário); rodando do código, `--demo` ou
+  `--db` a opção some (de propósito). Foto: `--snapshot … --note cutucada|nunca|desligar`
+  (finge o desinstalador do Windows).
+- **Post-it não cai sempre no mesmo lugar (1.1.0, 2026-12-13, pedido do usuário: "dar a
+  ideia de movimento").** **Regra para post-it novo:** `PostItJitter` (deslocamento e
+  inclinação sorteados a cada abertura, tokens `postit`; sorteio fora da pintura, então não
+  fere a regra do `seedKey`). Os de papel colante (cutucada, birra) mudam lugar e ângulo;
+  os de fita (lupa, pendentes, repetir) mudam lugar e o ângulo da fita, sem girar o papel
+  (giraria o texto em edição). Os presos a um elemento (horário, borracha, escopo) não.
+- **Seletor no bilhete "Próximas tarefas" (1.1.0, pedido do usuário).** "TODAS | ✱
+  IMPORTANTES" embaixo do título (saiu da aba Agenda); a escolhida ganha `MarkerScrub`:
+  duas passadas de marca-texto tortas, uma indo e outra voltando, mais carregadas onde se
+  cruzam ("como se tivessem tentado pintar"; uma linha só destacava pouco). Tokens `scrub`.
 - **Programas com prioridade:** escolhidos numa lista com caixas de seleção (`AppPicker.qml`),
   não digitados. `agenda/apps.py` lê os .desktop (sistema, usuário, Flatpak, Snap) e guarda
   por programa as "chaves" de processo (binário do Exec, `--command=` do Flatpak, TryExec,
@@ -205,8 +262,11 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
   bandeja no sistema, o × minimiza. Ctrl+Q ainda encerra.
 - **Preferências:** engrenagem no canto esquerdo da folha vira a página (`SettingsPage.qml`).
   Gravam na hora em `Agenda.conf`, grupo `prefs`. **Em abas de pasta de arquivo (2026-12-12,
-  pedido do usuário):** Aparência (marca-texto; opções em `theme.marker.choices`) · Agenda
-  (horário do dia, linhas por hora, bilhete "Próximas tarefas") · Lembretes (regras, não
+  pedido do usuário):** Aparência (tamanho da agenda na tela = `shell.scale` em %, que saiu
+  do menu da bandeja na 1.1.0; letra das tarefas; marca-texto, opções em
+  `theme.marker.choices`) · Agenda
+  (horário do dia, linhas por hora, prazo do bilhete "Próximas tarefas"; todas/importantes
+  fica no próprio bilhete) · Lembretes (regras, não
   incomodar, programas com prioridade → `AppPicker` como subpágina, testar) · Sincronização
   (`GooglePage` embutida, `embedded: true`). Desenho: `FolderTabs` (PaperKit, tokens
   `folder`): abas de trás com tom de sombra, a da frente aberta para o corpo da pasta; largura
@@ -222,11 +282,20 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
   `prefs.dayStart`–`dayEnd` (padrão 6–24; de 0 a 24, mínimo 6 h, `prefs.day_view`); o que
   cai fora vai para a 1ª ou a última linha com `off` (marca-texto vermelho), e o bloco
   cortado pela faixa fica `off` (sem arrasto nem alças). **Linhas por hora**
-  (`prefs.linesPerHour`: 0 = automático, 1, 2): o automático usa 1 se a linha de meia hora
-  ficar abaixo de `layout.minLinePitch` (17 lógicos) ou de `minLinePx` (15 px na tela,
-  pitch × `shell.renderScale`), regra `layout.lines_per_hour`; preocupação do usuário: telas
-  Full HD ou menores. Faixa curta = **linhas mais altas** (folha fixa; pitch = altura ÷
-  linhas). O Google: evento que passa da meia-noite vira um pedaço por dia, `off`; 24 h ou
+  (`prefs.linesPerHour`: 1 ou 2; 0, o antigo "automático", vale 2 desde a 1.1.0).
+  **Letra e rolagem (1.1.0, pedido do usuário; substituiu o "automático", que passava a 1
+  linha por hora em tela pequena):** `prefs.fontSize` (12–24, padrão 14 = `type.baseSize`;
+  Preferências → Aparência) reescala os tokens de `theme type.scaled` (letra, horas, caixa,
+  ✱, borracha, lupa, coluna das horas, `linePitch`…): `Theme.to_qml(font_size)`, e o
+  `main.py` troca o mapa `theme` quando a preferência muda (as ligações se refazem). A
+  folha não muda de tamanho: pitch = max(`linePitch` escalado, altura ÷ linhas) — faixa
+  curta continua esticando; faixa que não cabe **rola** (`DailyPage.scrollY`, recorte
+  `pautaView`, conteúdo `scroller` nas coordenadas da página; roda do mouse, barra fina
+  arrastável na margem direita, ↑/↓ levam junto). Para sempre em **linha inteira**
+  (`maxScroll` arredondado para cima: embaixo pode sobrar papel em branco). **Ao aparecer**
+  (sair de oculta/minimizada, `shell.appeared` no `popUp` e no ícone da bandeja) a hora
+  atual fica a **25% do topo** do que se vê (75% mostra o que vem; exemplo do usuário: 10 h
+  na tela, 8:30 → das 6 às 16). Com 14, a tela é igual à de antes. O Google: evento que passa da meia-noite vira um pedaço por dia, `off`; 24 h ou
   mais vira post-it de dia inteiro. `rrule.PAGE_BOUNDARY_H = 0` (o deslocamento de dia ficou,
   sempre zero). Lembretes: o momento é data + hora, sem ajuste.
 - **Importante:** marca ✱ na linha (clique ou Ctrl+I) e passa marca-texto (`InkMarker`) sobre o
@@ -271,6 +340,14 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
   texto e nos números. Obs.: `QRawFont.supportsCharacter` erra fora do ASCII no PySide;
   para conferir glifos, use `glyphIndexesForString` (≠ 0).
 - **Escala:** o canvas inteiro é escalado de forma uniforme (`shell.scale`, de 0.5 a 1.8).
+  **Cresce em volta do mouse (1.1.0, 2026-12-13, pedido do usuário: a janela "pulava" e
+  era preciso reposicionar o mouse a cada clique):** o ‹ › de "Agenda na tela" e Ctrl +/−/0
+  usam `shell.scaleAround(s)`: o ponto da tela sob o mouse fica parado e a agenda se expande
+  para todos os lados (`shell.anchored_geometry`, posição e tamanho num `setGeometry` só,
+  antes da escala); mouse fora da janela = em volta do centro. Pode passar da borda da
+  tela, de propósito. O arrasto pelo canto dobrado continua usando `scale` (cresce do canto
+  de cima à esquerda). O `NumberField` tem largura fixa para o número (o maior texto
+  possível), senão "95 %" → "100 %" empurrava a seta ›.
   As texturas só são regeneradas quando o redimensionamento para (`renderScale`, ~150 ms).
 - **Repetição (2026-12-12, pedido do usuário).** A série (tabela `series`, migração 5) guarda
   a regra; os dias são **calculados** (`agenda/recurrence.py`, puro, `tests/test_recurrence.py`),
@@ -373,7 +450,8 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
   `google-desconectar` (só CLI: `Command.mcp=False`). Testes: `tests/test_rrule.py` (dias da
   agenda × expansor RRULE independente) e `tests/test_gtwoway.py` (dois computadores e um
   "celular" sobre `tests/fakegoogle.py`).
-- **Distribuição: 1.0.0-beta.1 (2026-12-12, pedido do usuário).** Nome **Agenda
+- **Distribuição: 1.0.0-beta.1 (2026-12-12, pedido do usuário); versão atual 1.1.0
+  (2026-12-13).** Nome **Agenda
   Insistente**, versão em `agenda/__init__.py` (`__version__`, também `--version` no app e
   na CLI e no `serverInfo` do MCP); git local desde então, repositório **privado**
   `LeonardoJoordan/agenda-insistente` até a validação no Windows; **GPL-3.0-only** no padrão
@@ -463,18 +541,22 @@ python3 main.py --demo        # banco de demonstração com dados de exemplo
 python3 main.py               # banco real
 python3 main.py --demo --bench      # tempo até o 1º quadro + memória
 python3 main.py --demo --software   # sem GPU
-python3 -m unittest discover -s tests   # layout, service, CLI e MCP (banco e XDG temporários)
+python3 -m unittest discover -s tests   # layout, service, CLI e MCP (banco e AGENDA_HOME temporários)
 ./agendactl -h                          # linha de comando; ./agendactl mcp = servidor MCP
 .venv-build/bin/python build.py [--sem-pacote]   # pacote do sistema atual (docs/COMPILAR.md)
-python3 main.py --snapshot /caminho/shot.png --scale 1.0 [--show-mask] [--date AAAA-MM-DD] [--settings [aba|apps|google]]   # renderiza sem tela e sai
+python3 main.py --snapshot /caminho/shot.png --scale 1.0 [--show-mask] [--date AAAA-MM-DD] [--font-size 12-24] [--settings [aba|apps|google]] [--note cutucada|nunca|desligar]   # renderiza sem tela e sai
 ```
 
 - Bancos de dados: `~/.local/share/AgendaInsistente/Agenda/` (até a beta.1, `AgendaPrototipo`).
 - Preferências (posição, escala, topo e grupo `prefs`): `~/.config/AgendaInsistente/Agenda.conf`.
 - Registros: `~/.local/share/AgendaInsistente/Agenda/logs/` (`agenda.log`, `erro-*.txt`).
 - Lembretes: o app registra "lembrete: a agenda apareceu"; o motivo (com títulos) só com `--verbose`.
-- Testes e fotos que não devem tocar nos dados reais: `XDG_DATA_HOME`/`XDG_CONFIG_HOME`
-  temporários (uma foto nas pastas reais cria banco novo; a migração tolera banco vazio).
+- Testes e fotos que não devem tocar nos dados reais: **`AGENDA_HOME=<pasta temporária>`**
+  (`paths.location`: banco, configuração, registros e preferências, estas em `.ini`, tudo
+  dentro dela). No Windows é o único jeito: lá o `QStandardPaths` ignora `XDG_*` e o
+  `QSettings` grava no registro. Em 2026-12-12 os testes da CLI, sem isso, gravaram
+  `upcomingMode` no registro real e leram o token do Google de verdade. Uma foto nas pastas
+  reais cria banco novo (a migração tolera banco vazio).
 - Para conferir mudanças visuais, use `--snapshot` e veja o PNG. Não abra a janela real na
   tela do usuário sem necessidade.
 
@@ -488,7 +570,10 @@ agenda/about.py             About (objeto `about` da aba Sobre): versão, tercei
 agenda/data.py              SQLite: migrações (PRAGMA user_version), Repository, seed_demo
 agenda/quotes.py            DailyQuotes: frase do dia a partir de data/frases.json
 agenda/prefs.py             Preferences: preferências do usuário (QSettings "prefs"), DEFAULTS
-agenda/reminders.py         Reminders: quando a agenda pula na tela (pendências, aviso, bloqueio)
+agenda/reminders.py         Reminders: quando a agenda pula na tela (pendências, aviso, bloqueio, cutucada)
+agenda/nudges.py            Nudges (frase da cutucada, data/cutucadas.json), Sulks (objeto `sulks`:
+                            birras do NeverAsk, data/birras.json)
+agenda/uninstall.py         Uninstaller (objeto `uninstaller`): desinstalador do Windows / apagar o AppImage
 agenda/blockers.py          tela cheia e programas abertos que impedem o pop-up
 agenda/apps.py              AppCatalog (programas instalados/abertos, seleção) e AppIconProvider
 agenda/layout.py            page_minute, layout_day (linhas, blocos, colunas, +N), parse_time_prefix
@@ -526,7 +611,7 @@ agenda/paperkit/items.py    QQuickPaintedItem registrados como `import PaperKit`
                             PaperSheet, SpiralBinding, Tape, RuledLines, RoughGrid, InkStrike,
                             InkBox, InkStar, HandCircle, Highlight, Ribbon, InkGlyph, InkArrow,
                             StickyFlag (marcador das pendentes), Scribble (fim de semana e
-                            feriado), StickyNote (post-it de dia inteiro);
+                            feriado), StickyNote (post-it de dia inteiro); MarkerScrub (duas passadas de marca-texto);
                             InkGlyph "repeat" = ↻; FolderTabs (abas das preferências)
 agenda/paperkit/theme.py    carrega theme/*.json e as fontes de fonts/
 theme/default.json          tokens: paleta, fontes, traço, sombra, grão, layout
@@ -538,6 +623,8 @@ qml/ZoomNote.qml (post-it da lupa, com o texto inteiro), TimeField.qml (horário
 qml/PendingNote.qml (pendentes de dias anteriores: concluir, excluir, reagendar, em massa),
 qml/TimeRange.qml ("início – fim" ajustável), TimeEditor.qml (ajuste no lugar, ao clicar no horário),
 qml/EraseAsk.qml ("Apagar esta tarefa?", aberto pela borracha),
+qml/NudgeNote.qml (cutucada "Psiu!"), NeverAsk.qml ("Quer mesmo que eu pare de te lembrar?" / desinstalar),
+qml/PostItJitter.qml (lugar e ângulo sorteados a cada abertura de um post-it),
 qml/HoverTip.qml (dica ao parar o mouse; uma por janela), TipHover.qml (liga um ícone à dica),
 qml/PageHeader.qml, SettingsHeader.qml, SettingsSection.qml (cabeçalhos, desenho do usuário),
 qml/RepeatNote.qml (post-it "Repetir"), NumberField.qml (‹ N ›), ScopeAsk.qml ("só este dia / este e os próximos"),

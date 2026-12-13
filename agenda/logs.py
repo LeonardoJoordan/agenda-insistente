@@ -45,10 +45,8 @@ _state: dict = {}
 
 
 def log_dir() -> Path:
-    from .paths import setup_identity
-    setup_identity()
-    from .paths import private_dir
-    return private_dir(Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)) / "logs")
+    from .paths import location, private_dir
+    return private_dir(location(QStandardPaths.AppLocalDataLocation) / "logs")
 
 
 def system_info() -> dict:

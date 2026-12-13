@@ -47,7 +47,9 @@ Item {
         times.showEnd = end - start > agenda.minutesPerLine   // uma linha só: só o início
         textEdit.text = text
     }
+    PostItJitter { id: jit }       // nunca cai no mesmo lugar (theme.postit)
     function open(id) {
+        jit.shuffle()
         itemId = id
         scope = ""
         times.activeTime = 0
@@ -99,6 +101,8 @@ Item {
         width: theme.layout.zoomW
         height: theme.layout.zoomH
         anchors.centerIn: parent
+        anchors.horizontalCenterOffset: jit.dx
+        anchors.verticalCenterOffset: jit.dy
 
         MouseArea { anchors.fill: parent; onClicked: note.forceActiveFocus() }  // não fecha
 
@@ -114,7 +118,7 @@ Item {
             width: 150; height: 46
             anchors.horizontalCenter: parent.horizontalCenter
             y: -24
-            angle: 1.2
+            angle: 1.2 + 2 * jit.da     // a fita também cai diferente
             seedKey: "tape.zoom"
         }
 

@@ -89,7 +89,6 @@
     "canvasW": 1240,
     "canvasH": 1025,
     "linePitch": 18.4,
-    "minLinePitch": 17,
     "firstLineY": 194,
     "linesBottom": 911,
     "titleSpacing": 2,
@@ -118,7 +117,6 @@
       "arrowW": 26,
       "arrowH": 34
     },
-    "minLinePx": 15,
     "hourColumn": 62,
     "bodySize": 14,
     "hourSize": 13,
@@ -135,6 +133,7 @@
     "calendarArrowY": 31,
     "upcomingTitleSize": 26,
     "upcomingSubtitleY": 68,
+    "upcomingModeGap": 34,
     "calendarWeekdaySize": 18,
     "calendarDaySize": 21,
     "hintSize": 12,
@@ -165,6 +164,18 @@
     "loupeSize": 12,
     "zoomW": 370,
     "zoomH": 430
+  },
+  "type": {
+    "baseSize": 14,
+    "scaled": {
+      "layout": ["linePitch", "bodySize", "hourSize", "boxSize", "starSize", "repeatSize",
+                 "baselineInset", "hourColumn", "dateColumn", "blockTitleSize", "blockTimeSize",
+                 "blockPad", "blockPadY", "lineTimeSize", "gripSize", "splitSize", "splitGap",
+                 "loupeSize", "hintSize"],
+      "erase": ["iconSize", "iconGap"],
+      "google": ["dotSize"],
+      "folder": ["previewPitch"]
+    }
   },
   "marker": {
     "opacity": 0.7,
@@ -297,6 +308,7 @@
     "sectionLineGap": 15,
     "ruleHeight": 8,
     "reminderLabelWidth": 160,
+    "sizeLabelWidth": 150,
     "upcomingLabelWidth": 62,
     "rowGap": 13,
     "scrollWidth": 3,
@@ -361,6 +373,50 @@
     "overlap": 5,
     "listW": 230,
     "listRowH": 26
+  },
+  "nudge": {
+    "color": "#F3D86B",
+    "noteW": 380,
+    "noteH": 270,
+    "angle": -2.2,
+    "padX": 40,
+    "titleY": 58,
+    "titleSize": 30,
+    "textY": 108,
+    "textSize": 22,
+    "signSize": 15,
+    "choicesBottom": 34,
+    "choiceSize": 19,
+    "gap": 26
+  },
+  "never": {
+    "color": "#DE3B2E",
+    "noteW": 450,
+    "noteH": 360,
+    "angle": 2.4,
+    "padX": 40,
+    "padTop": 34,
+    "padBottom": 40,
+    "titleSize": 30,
+    "textSize": 22,
+    "textGap": 12,
+    "choicesGap": 40,
+    "choiceSize": 20,
+    "choiceGap": 8,
+    "noteSize": 14,
+    "dangerMarker": "#C0282D"
+  },
+  "postit": {
+    "jitterX": 22,
+    "jitterY": 16,
+    "jitterAngle": 1.3
+  },
+  "scrub": {
+    "opacity": 0.55,
+    "band": 1.0,
+    "tilt": 0.09,
+    "overshoot": 0.16,
+    "edgeRoughness": 1.4
   },
   "pending": {
     "flagColor": "#D9453B",

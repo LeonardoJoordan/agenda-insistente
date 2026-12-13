@@ -39,7 +39,9 @@ Item {
     readonly property var dayDate: dayIso ? dateOf(dayIso) : new Date()
     readonly property string dayLabel: two(dayDate.getDate()) + "/" + two(dayDate.getMonth() + 1)
 
+    PostItJitter { id: jit }       // nunca cai no mesmo lugar (theme.postit)
     function open(id) {
+        jit.shuffle()
         var info = agenda.repeatInfo(id)
         if (!info.itemId) return
         itemId = info.itemId
@@ -161,6 +163,8 @@ Item {
         width: theme.repeat.noteW
         height: theme.repeat.noteH
         anchors.centerIn: parent
+        anchors.horizontalCenterOffset: jit.dx
+        anchors.verticalCenterOffset: jit.dy
         Keys.onReturnPressed: rn.save()
         Keys.onEnterPressed: rn.save()
 
@@ -178,7 +182,7 @@ Item {
             width: 150; height: 46
             anchors.horizontalCenter: parent.horizontalCenter
             y: -24
-            angle: 0.8
+            angle: 0.8 + 2 * jit.da     // a fita também cai diferente
             seedKey: "tape.repeat"
         }
 

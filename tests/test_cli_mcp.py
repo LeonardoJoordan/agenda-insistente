@@ -19,8 +19,11 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.db = os.path.join(self.tmp.name, "t.db")
+        # AGENDA_HOME: tudo (preferências inclusive) numa pasta temporária, também no
+        # Windows, onde XDG_* não vale e o QSettings iria para o registro de verdade
+        self.home = os.path.join(self.tmp.name, "home")
         self.env = dict(os.environ, XDG_CONFIG_HOME=os.path.join(self.tmp.name, "cfg"),
-                        XDG_DATA_HOME=os.path.join(self.tmp.name, "data"),
+                        XDG_DATA_HOME=os.path.join(self.tmp.name, "data"), AGENDA_HOME=self.home,
                         QT_QPA_PLATFORM="offscreen", PYTHONPATH=ROOT)
 
     def tearDown(self):
@@ -62,9 +65,8 @@ class CliTest(Base):
         self.cli("pref", "upcomingMode", "all")
         self.assertEqual(self.cli("prefs")["upcomingMode"]["value"], "all")
         self.cli("pref", "nagIntervalMin", "45", ok=False)
-        if sys.platform != "win32":       # no Windows o QSettings grava no registro (não isola)
-            conf = os.path.join(self.tmp.name, "cfg", "AgendaInsistente", "Agenda.conf")
-            self.assertTrue(os.path.exists(conf))
+        conf = os.path.join(self.home, "config", "AgendaInsistente", "Agenda.ini")
+        self.assertTrue(os.path.exists(conf))           # e não no registro nem em ~/.config
 
     def test_repeat_and_scope(self):
         t = self.cli("nova", "08:00 Remédio", "--data", "2030-03-04")["task"]       # segunda

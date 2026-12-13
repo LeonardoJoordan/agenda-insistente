@@ -4,20 +4,49 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QStandardPaths
+from PySide6.QtCore import QCoreApplication, QSettings, QStandardPaths
 
 ROOT = Path(__file__).resolve().parent.parent
 ORG, APP = "AgendaInsistente", "Agenda"
 # Até a 1.0.0-beta.1 as pastas se chamavam AgendaPrototipo (migrate_legacy copia de lá).
 LEGACY_ORG = "AgendaPrototipo"
 
+# Tudo numa pasta só: dados, configuração, registros e preferências (em .ini, nunca no
+# registro do Windows). Para os testes: no Windows o QStandardPaths ignora XDG_* e o
+# QSettings grava no registro, e os testes chegaram a mexer nas preferências e a ler a
+# autorização do Google de verdade (2026-12-12).
+HOME_ENV = "AGENDA_HOME"
+
+
+def _home() -> Path | None:
+    v = os.environ.get(HOME_ENV, "").strip()
+    return Path(v) if v else None
+
 
 def setup_identity() -> None:
-    """Nome da organização e do app: definem as pastas do QStandardPaths e do QSettings."""
+    """Nome da organização e do app: definem as pastas do QStandardPaths e do QSettings.
+    Com AGENDA_HOME, o QSettings passa a ser um arquivo dentro dela. Chame antes de
+    criar qualquer QSettings."""
     from . import __version__
     QCoreApplication.setOrganizationName(ORG)
     QCoreApplication.setApplicationName(APP)
     QCoreApplication.setApplicationVersion(__version__)
+    home = _home()
+    if home is not None:
+        QSettings.setDefaultFormat(QSettings.IniFormat)
+        QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(home / "config"))
+
+
+def location(kind: QStandardPaths.StandardLocation) -> Path:
+    """QStandardPaths.writableLocation (AppData, AppLocalData, AppConfig), ou a pasta
+    equivalente dentro de AGENDA_HOME."""
+    setup_identity()
+    home = _home()
+    if home is None:
+        return Path(QStandardPaths.writableLocation(kind))
+    sub = {QStandardPaths.AppDataLocation: "data", QStandardPaths.AppLocalDataLocation: "local",
+           QStandardPaths.AppConfigLocation: "config"}[kind]
+    return home / sub / ORG / APP
 
 
 def _legacy(p: Path) -> Path:
@@ -26,8 +55,7 @@ def _legacy(p: Path) -> Path:
 
 
 def legacy_db_path() -> Path:
-    setup_identity()
-    return _legacy(Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))) / "agenda.db"
+    return _legacy(location(QStandardPaths.AppDataLocation)) / "agenda.db"
 
 
 MIGRATED_MARK = "migrado-de-AgendaPrototipo.txt"
@@ -55,9 +83,7 @@ def _empty_db(path: Path) -> bool:
 
 
 def _dirs() -> tuple[Path, Path]:
-    setup_identity()
-    return (Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation)),
-            Path(QStandardPaths.writableLocation(QStandardPaths.AppConfigLocation)))
+    return location(QStandardPaths.AppDataLocation), location(QStandardPaths.AppConfigLocation)
 
 
 def migration_pending() -> bool:
@@ -145,8 +171,7 @@ def private_dir(d: Path) -> Path:
 
 
 def default_db_path(demo: bool = False) -> str:
-    setup_identity()
-    data_dir = private_dir(Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation)))
+    data_dir = private_dir(location(QStandardPaths.AppDataLocation))
     return str(data_dir / ("agenda-demo.db" if demo else "agenda.db"))
 
 
@@ -155,8 +180,7 @@ def config_dir(demo: bool = False) -> Path:
     Linux; no Windows fica em AppData (o QSettings de lá grava no registro).
     A demonstração tem a sua (subpasta "demo"): sem isso o banco de exemplo usaria a
     autorização da conta de verdade e a mão dupla misturaria os dois."""
-    setup_identity()
-    d = Path(QStandardPaths.writableLocation(QStandardPaths.AppConfigLocation))
+    d = location(QStandardPaths.AppConfigLocation)
     private_dir(d)
     if demo:
         d = private_dir(d / "demo")

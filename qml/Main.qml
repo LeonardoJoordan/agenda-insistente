@@ -23,9 +23,6 @@ Window {
     // Enquanto o tamanho muda, as texturas antigas são só escaladas;
     // ao parar, elas são regeneradas na resolução nova.
     Timer { id: renderTimer; interval: 150; onTriggered: shell.renderScale = shell.scale }
-    // linhas por hora no automático: a tela pequena (escala baixa) pede 1 linha por hora.
-    // renderScale só muda quando o redimensionamento para: o layout não pula no meio dele.
-    Binding { target: agenda; property: "screenScale"; value: shell.renderScale }
 
     Item {
         id: canvas
@@ -115,11 +112,30 @@ Window {
             anchors.fill: parent
             onShownChanged: win.updateMask()
         }
+
+        // cutucada: a agenda apareceu "do nada" (agenda/reminders.py)
+        NudgeNote {
+            id: nudge
+            objectName: "nudge"
+            anchors.fill: parent
+            onShownChanged: win.updateMask()
+            onWriteRequested: agendaPage.writeNow()
+        }
+        Connections { target: reminders; function onNudgeRequested(text) { nudge.open(text) } }
+
+        // "Ei! Espera aí.": pedir para a agenda nunca aparecer (preferências chamam neverAsk.ask)
+        NeverAsk {
+            id: neverAsk
+            objectName: "neverAsk"
+            anchors.fill: parent
+            onShownChanged: win.updateMask()
+        }
     }
-    // trocar de janela (clicar fora do app) fecha o post-it
+    // trocar de janela (clicar fora do app) fecha o post-it; a cutucada não (ela pode ter
+    // aparecido sem foco) nem o "Ei! Espera aí" (uma decisão que a pessoa ainda vai tomar)
     onActiveChanged: if (!active) { scopeAsk.cancel(); eraseAsk.close(); zoom.close(); timeEdit.close(true); pending.close(); repeatNote.close() }
     readonly property bool veiled: zoom.shown || timeEdit.shown || pending.shown || repeatNote.shown
-                                   || eraseAsk.shown
+                                   || eraseAsk.shown || nudge.shown || neverAsk.shown
 
     // A máscara define onde a janela existe: fora das folhas, o clique
     // passa para o que estiver atrás.
@@ -133,6 +149,8 @@ Window {
         if (repeatNote.shown) sheets.push(repeatNote.note)
         if (scopeAsk.shown) sheets.push(scopeAsk.card)
         if (eraseAsk.shown) sheets.push(eraseAsk.card)
+        if (nudge.shown) sheets.push(nudge.note)
+        if (neverAsk.shown) sheets.push(neverAsk.note)
         if (hoverTip.active) sheets.push(hoverTip.card)
         if (agendaPage.flag.visible) sheets.push(agendaPage.flag)   // sai pela borda da folha
         for (const it of sheets) {
@@ -150,8 +168,8 @@ Window {
     Shortcut { sequence: "Alt+Left"; onActivated: agenda.shiftDay(-1) }
     Shortcut { sequence: "Alt+Right"; onActivated: agenda.shiftDay(1) }
     Shortcut { sequence: "Alt+Home"; onActivated: agenda.goToday() }
-    Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; onActivated: shell.scale = shell.scale + 0.05 }
-    Shortcut { sequence: "Ctrl+-"; onActivated: shell.scale = shell.scale - 0.05 }
-    Shortcut { sequence: "Ctrl+0"; onActivated: shell.scale = 1.0 }
+    Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; onActivated: shell.scaleAround(shell.scale + 0.05) }
+    Shortcut { sequence: "Ctrl+-"; onActivated: shell.scaleAround(shell.scale - 0.05) }
+    Shortcut { sequence: "Ctrl+0"; onActivated: shell.scaleAround(1.0) }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
 }

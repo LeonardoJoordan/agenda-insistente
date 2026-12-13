@@ -1129,6 +1129,62 @@ class InkMarker(InkItem):
 
 
 @QmlElement
+class MarkerScrub(InkItem):
+    """Duas passadas de marca-texto, de quem tentou pintar a palavra (opção escolhida no
+    bilhete "Próximas tarefas", 1.1.0, pedido do usuário: destacar mais que uma linha só).
+    Uma faixa mais alta, da esquerda para a direita, e outra mais baixa, voltando; cada
+    uma torta, começando e terminando num ponto diferente, às vezes passando da palavra.
+    Onde as duas se cruzam a tinta fica mais carregada. Tokens em theme "scrub"; o item
+    já inclui a sobra para as pontas."""
+    DEFAULT_TONE = "marker"
+    customColorChanged = Signal()
+    customColor = Property(str, **_prop("_custom", "customColorChanged", ""), notify=customColorChanged)
+
+    @staticmethod
+    def _band(xa, ya, xb, yb, h, seed_a, seed_b, amp) -> QPainterPath:
+        """Faixa de (xa, ya) a (xb, yb), altura h, pontas chanfradas como a do InkMarker."""
+        if xb < xa:
+            xa, ya, xb, yb = xb, yb, xa, ya
+        slant = min(h * 0.35, (xb - xa) * 0.2)
+        top = wobble_line(xa + slant, ya - h / 2, xb, yb - h / 2, seed_a, amp, 30, step=4)
+        bot = wobble_line(xb - slant, yb + h / 2, xa, ya + h / 2, seed_b, amp, 30, step=4)
+        path = QPainterPath(QPointF(*top[0]))
+        for q in top[1:] + bot:
+            path.lineTo(QPointF(*q))
+        path.closeSubpath()
+        return path
+
+    def draw(self, p, t):
+        W, H = self.width(), self.height()
+        if W < 8 or H < 6:
+            return
+        cfg = t.section("scrub")
+        base = QColor(self.customColor) if self.customColor else t.color(self.tone)
+        fill = QColor(base)
+        fill.setAlphaF(float(cfg.get("opacity", 0.55)))
+        band = float(cfg.get("band", 0.62)) * H * 0.5     # cada passada cobre ~metade
+        tilt = float(cfg.get("tilt", 0.09)) * H
+        over = float(cfg.get("overshoot", 0.16))           # fração da largura que sobra nas pontas
+        amp = float(cfg.get("edgeRoughness", 1.4))
+        rng = Rng(self.seed("scrub"))
+        m = over * W / (1 + 2 * over)                     # onde a palavra começa dentro do item
+        # 1ª passada: mais alta, da esquerda para a direita, subindo ou descendo um pouco
+        xa = rng.uniform(0, m * 1.4)
+        xb = W - rng.uniform(0, m * 1.2)
+        ya = H * rng.uniform(0.34, 0.42)
+        yb = ya + rng.uniform(-tilt, tilt)
+        h = band * rng.uniform(1.15, 1.35)
+        p.fillPath(self._band(xa, ya, xb, yb, h, self.seed("a1"), self.seed("a2"), amp), fill)
+        # 2ª passada: mais baixa, voltando (começa à direita), nunca do mesmo tamanho
+        xa = W - rng.uniform(0, m * 0.8)
+        xb = rng.uniform(m * 0.3, m * 1.8)
+        ya = H * rng.uniform(0.60, 0.68)
+        yb = ya + rng.uniform(-tilt, tilt)
+        h = band * rng.uniform(1.0, 1.25)
+        p.fillPath(self._band(xa, ya, xb, yb, h, self.seed("b1"), self.seed("b2"), amp), fill)
+
+
+@QmlElement
 class InkBlock(InkItem):
     """Bloco de evento longo: aguada translúcida (a pauta aparece por baixo) e
     contorno à caneta, com cantos que passam um pouco, como feito à mão.

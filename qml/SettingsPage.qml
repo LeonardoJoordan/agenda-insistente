@@ -205,7 +205,55 @@ Item {
                     width: parent.width
                     spacing: theme.folder.rowGap
 
-                    FirstTitle { text: "Cor do marca-texto" }
+                    // Tamanho (1.1.0, pedido do usuário): a escala saiu do menu da bandeja;
+                    // a letra é nova. As linhas da agenda acompanham a letra.
+                    FirstTitle { text: "Tamanho" }
+                    Row {
+                        spacing: 14
+                        Label {
+                            width: theme.folder.sizeLabelWidth
+                            text: "Agenda na tela"
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        NumberField {
+                            objectName: "scale"
+                            anchors.verticalCenter: parent.verticalCenter
+                            value: Math.round(shell.scale * 100)
+                            minValue: 50
+                            maxValue: 180
+                            stepSize: 5
+                            suffix: " %"
+                            fontSize: sp.textSize + 2
+                            seedKey: "pref.scale"
+                            onEdited: (v) => shell.scaleAround(v / 100)    // cresce em volta do mouse
+                        }
+                    }
+                    Row {
+                        spacing: 14
+                        Label {
+                            width: theme.folder.sizeLabelWidth
+                            text: "Letra das tarefas"
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        NumberField {
+                            objectName: "fontSize"
+                            anchors.verticalCenter: parent.verticalCenter
+                            value: prefs.fontSize
+                            minValue: 12
+                            maxValue: 24
+                            fontSize: sp.textSize + 2
+                            seedKey: "pref.fontSize"
+                            onEdited: (v) => prefs.fontSize = v
+                        }
+                    }
+                    Hint {
+                        width: parent.width
+                        text: "\"Agenda na tela\" aumenta ou diminui tudo (também com Ctrl + e Ctrl −). "
+                            + "\"Letra das tarefas\" muda só o texto, e as linhas acompanham: se o horário "
+                            + "do dia não couber na folha, a agenda ganha uma barra de rolagem."
+                    }
+
+                    SettingsSection { text: "Cor do marca-texto" }
                     Hint {
                         width: parent.width
                         text: "Escolha como destacar as tarefas importantes na agenda."
@@ -277,24 +325,29 @@ Item {
                                     x: theme.folder.previewInset
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: theme.folder.previewGap
+                                    // tamanhos da própria agenda: a prévia mostra a letra escolhida
                                     InkBox {
-                                        width: sp.textSize; height: width
+                                        width: theme.layout.boxSize; height: width
                                         anchors.verticalCenter: parent.verticalCenter
                                         seedKey: "pref.preview.box." + sample.index
                                     }
                                     Label {
                                         text: sample.modelData.time
                                         width: theme.layout.dateColumn
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        font.pixelSize: theme.layout.lineTimeSize
                                         color: theme.palette.inkMuted
                                     }
                                     Label {
                                         text: sample.modelData.title
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        font.pixelSize: theme.layout.bodySize
                                         InkMarker {
                                             z: -1
                                             visible: !!sample.modelData.important
                                             anchors.centerIn: parent
                                             width: parent.width + theme.folder.previewGap
-                                            height: sp.textSize
+                                            height: theme.layout.bodySize
                                             customColor: prefs.markerColor
                                             seedKey: "pref.preview.marker"
                                         }
@@ -357,37 +410,21 @@ Item {
                     }
 
                     SettingsSection { text: "Linhas por hora" }
-                    Choice {
+                    Choice {                   // 0 (o antigo "automático") vale 2
                         seedBase: "lph"
-                        current: prefs.linesPerHour
-                        options: [{ label: "automático", value: 0 },
-                                  { label: "2 (uma a cada meia hora)", value: 2 },
+                        current: prefs.linesPerHour === 1 ? 1 : 2
+                        options: [{ label: "2 (uma a cada meia hora)", value: 2 },
                                   { label: "1", value: 1 }]
                         onPicked: (v) => prefs.linesPerHour = v
                     }
                     Hint {
                         width: parent.width
-                        text: (prefs.linesPerHour === 0
-                               ? "No automático, a página usa 2 linhas por hora quando elas cabem com folga, "
-                                 + "e 1 quando a faixa é longa ou a agenda está pequena na tela. "
-                               : "")
-                            + "Agora: " + (agenda.linesPerHour === 2 ? "2 linhas" : "1 linha") + " por hora, "
-                            + agenda.lineCount + " linhas na página. Com 1 por hora, dá para marcar "
-                            + "qualquer horário do mesmo jeito."
+                        text: "Agora: " + agenda.lineCount + " linhas na página. Com 1 por hora, dá para marcar "
+                            + "qualquer horário do mesmo jeito. A altura das linhas vem do tamanho da letra "
+                            + "(aba Aparência); se não couberem na folha, a agenda rola."
                     }
 
                     SettingsSection { text: "Próximas tarefas" }
-                    Row {
-                        spacing: 14
-                        Label { width: theme.folder.upcomingLabelWidth; text: "Mostrar"; anchors.verticalCenter: parent.verticalCenter }
-                        Choice {
-                            seedBase: "mode"
-                            current: prefs.upcomingMode
-                            options: [{ label: "só as importantes", value: "important" },
-                                      { label: "todas as tarefas", value: "all" }]
-                            onPicked: (v) => prefs.upcomingMode = v
-                        }
-                    }
                     Row {                      // um bilhete cheio de coisa distante ensina a ignorá-lo
                         spacing: 14
                         Label { width: theme.folder.upcomingLabelWidth; text: "Até"; anchors.verticalCenter: parent.verticalCenter }
@@ -399,6 +436,10 @@ Item {
                                       { label: "sem limite", value: 0 }]
                             onPicked: (v) => prefs.upcomingDays = v
                         }
+                    }
+                    Hint {
+                        width: parent.width
+                        text: "Todas ou só as importantes: escolha no próprio bilhete, embaixo do título."
                     }
                 }
 
@@ -414,11 +455,17 @@ Item {
                         width: parent.width
                         text: "Mesmo minimizada, a agenda volta ao primeiro plano e fica visível até você clicar nela."
                     }
+                    // Desligar (ou "nunca", abaixo) passa pelo "Ei! Espera aí." (NeverAsk), que
+                    // faz birra e oferece desinstalar.
                     Toggle {
+                        objectName: "nagToggle"
                         text: "Ligar os lembretes"
                         checked: prefs.nagEnabled
                         seedKey: "pref.nag"
-                        onToggled: prefs.nagEnabled = !prefs.nagEnabled
+                        onToggled: {
+                            if (prefs.nagEnabled) { neverAsk.ask(false); return }
+                            prefs.nagEnabled = true
+                        }
                     }
                     Toggle {
                         objectName: "autostartToggle"
@@ -446,11 +493,16 @@ Item {
                                 current: prefs.nagIntervalMin
                                 options: [{ label: "1 h", value: 60 }, { label: "2 h", value: 120 },
                                           { label: "3 h", value: 180 }, { label: "nunca", value: 0 }]
-                                onPicked: (v) => prefs.nagIntervalMin = v
+                                onPicked: (v) => {
+                                    if (v === 0) { if (prefs.nagIntervalMin !== 0) neverAsk.ask(true) }
+                                    else prefs.nagIntervalMin = v
+                                }
                             }
                         }
-                        Row {
+                        Row {                  // com "nunca", não há aparição a cada X horas
                             spacing: 14
+                            enabled: prefs.nagIntervalMin !== 0
+                            opacity: enabled ? 1.0 : 0.4
                             Label { width: theme.folder.reminderLabelWidth; text: "Tarefas a considerar"; anchors.verticalCenter: parent.verticalCenter }
                             Choice {
                                 seedBase: "scope"
@@ -486,7 +538,7 @@ Item {
                             seedKey: "pref.fullscreen"
                             onToggled: prefs.blockFullscreen = !prefs.blockFullscreen
                         }
-                        Label { text: "Pausar os lembretes enquanto estes programas estiverem abertos" }
+                        Label { text: "Pausar os lembretes enquanto você estiver usando estes programas" }
                         Row {
                             spacing: 14
                             width: parent.width
@@ -510,7 +562,7 @@ Item {
                             }
                         }
                         Toggle {
-                            text: "Quando o programa (ou a tela cheia) fechar, aparecer em seguida"
+                            text: "Assim que você sair do programa (fechar, minimizar ou trocar de janela), aparecer"
                             checked: prefs.showAfterBlocked
                             seedKey: "pref.after"
                             onToggled: prefs.showAfterBlocked = !prefs.showAfterBlocked
@@ -518,20 +570,29 @@ Item {
                     }
 
                     SettingsSection { text: "Teste de lembrete" }
-                    Row {
-                        spacing: 14
+                    Column {
+                        spacing: 6
                         enabled: sp.nagOn
                         opacity: sp.nagOn ? 1.0 : 0.4
-                        MarkerAction {
-                            seedKey: "pref.test"
-                            padded: true
-                            text: "Simular um aviso daqui a 10 s"
-                            onClicked: { reminders.testIn(10); testStatus.text = "Minimize a agenda e espere…" }
+                        Row {
+                            spacing: 14
+                            MarkerAction {
+                                seedKey: "pref.test"
+                                padded: true
+                                text: "Simular um aviso"
+                                onClicked: { reminders.testIn(10); testStatus.text = "Minimize a agenda e espere 10 s…" }
+                            }
+                            MarkerAction {
+                                objectName: "testNudge"
+                                seedKey: "pref.testNudge"
+                                padded: true
+                                text: "Simular uma cutucada"
+                                onClicked: { reminders.testNudgeIn(10); testStatus.text = "Minimize a agenda e espere 10 s…" }
+                            }
                         }
                         Hint {
                             id: testStatus
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "respeita as regras de “não incomodar”"
+                            text: "daqui a 10 s; respeita as regras de “não incomodar”"
                         }
                     }
                 }

@@ -75,16 +75,11 @@ def time_range_label(start_time: str, end_time: str | None, mpl: int = MIN_PER_L
     return start_time or ""
 
 
-def lines_per_hour(view: tuple[int, int], room: float, *, scale: float = 1.0,
-                   min_pitch: float = 17.0, min_px: float = 15.0, choice: int = 0) -> int:
-    """2 linhas por hora se couberem com folga, senão 1. room = altura disponível para as
-    linhas (unidades lógicas); a linha de meia hora precisa de min_pitch lógicos e de
-    min_px na tela (pitch × escala). choice 1 ou 2 força; 0 = automático."""
-    if choice in (1, 2):
-        return choice
-    hours = max(1, (view[1] - view[0]) // 60)
-    pitch = room / (2 * hours)
-    return 2 if pitch >= min_pitch and pitch * scale >= min_px else 1
+def lines_per_hour(choice: int = 0) -> int:
+    """1 se o usuário escolheu 1 linha por hora; senão 2 (uma a cada meia hora).
+    Desde a 1.1.0 a altura da linha vem do tamanho da letra e a pauta rola quando não
+    cabe na folha: o antigo "automático" (1 por hora em tela pequena) virou 2."""
+    return 1 if choice == 1 else 2
 
 
 def _overlaps(a: tuple[int, int], b: tuple[int, int]) -> bool:

@@ -3,15 +3,24 @@ menu (botão direito e bandeja), "sempre no topo" e o "pular na tela" dos lembre
 from __future__ import annotations
 
 import logging
+import math
 
 log = logging.getLogger("agenda.shell")
 
 from PySide6.QtCore import QEvent, QObject, QPointF, QRect, QRectF, QSettings, Qt, QTimer, Property, Signal, Slot
-from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QGuiApplication, QIcon, QPainter, QPen, QPixmap, QRegion
+from PySide6.QtGui import QAction, QColor, QCursor, QGuiApplication, QIcon, QPainter, QPen, QPixmap, QRegion
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 MIN_SCALE, MAX_SCALE = 0.5, 1.8
-SCALE_PRESETS = [0.7, 0.85, 1.0, 1.15, 1.3]
+
+
+def anchored_geometry(x: int, y: int, s0: float, s1: float, ax: float, ay: float,
+                      canvas: tuple[float, float]) -> tuple[int, int, int, int]:
+    """Janela em (x, y) na escala s0 → (x, y, largura, altura) na escala s1, com o ponto
+    da tela (ax, ay) mostrando o mesmo ponto do desenho antes e depois."""
+    px, py = (ax - x) / s0, (ay - y) / s0          # o ponto do desenho sob a âncora
+    return (round(ax - px * s1), round(ay - py * s1),
+            math.ceil(canvas[0] * s1), math.ceil(canvas[1] * s1))
 
 
 class WindowShell(QObject):
@@ -20,6 +29,9 @@ class WindowShell(QObject):
     alwaysOnTopChanged = Signal()
     popupActiveChanged = Signal()
     userSawWindow = Signal()          # o usuário ativou a janela (clicou, abriu)
+    # a agenda veio para a frente (lembrete, "mostrar", ícone da bandeja): a pauta rola
+    # até a hora atual. Sair de oculta/minimizada a página percebe sozinha (visibility).
+    appeared = Signal()
     # todo clique na janela, antes de chegar a qualquer item (coordenadas da cena):
     # serve para "clicou fora" (fechar post-it, recolher um bloco aberto)
     windowPressed = Signal(float, float)
@@ -108,6 +120,27 @@ class WindowShell(QObject):
     renderScale = Property(float, _get_render_scale, _set_render_scale, notify=renderScaleChanged)
     alwaysOnTop = Property(bool, _get_top, _set_top, notify=alwaysOnTopChanged)
 
+    @Slot(float)
+    def scaleAround(self, s: float) -> None:
+        """Muda a escala sem a janela "pular" (1.1.0, pedido do usuário): o ponto da tela
+        sob o mouse fica parado e a agenda cresce ou encolhe em volta dele, para todos os
+        lados; o ‹ › do tamanho continua embaixo do mouse. Mouse fora da janela (atalho
+        de teclado com o mouse em outro lugar): em volta do centro. O arrasto pelo canto
+        dobrado continua usando `scale` (cresce a partir do canto de cima à esquerda)."""
+        s1 = self._clamp(s)
+        w = self._win
+        if w is None or s1 == self._scale:
+            self._set_scale(s1)
+            return
+        s0 = self._scale
+        geo = w.geometry()
+        cur = QCursor.pos()
+        ax, ay = (cur.x(), cur.y()) if geo.contains(cur) else (geo.center().x(), geo.center().y())
+        # posição e tamanho de uma vez, antes da escala: o quadro seguinte já sai certo
+        # (a ligação do Main.qml põe o mesmo tamanho, sem efeito)
+        w.setGeometry(*anchored_geometry(geo.x(), geo.y(), s0, s1, ax, ay, self._canvas))
+        self._set_scale(s1)
+
     # ---- janela -------------------------------------------------------
     def attach(self, window) -> None:
         self._win = window
@@ -171,15 +204,7 @@ class WindowShell(QObject):
         self._act_top.setChecked(self._top)
         self._act_top.toggled.connect(self._set_top)
         m.addAction(self._act_top)
-        sizes = m.addMenu("Tamanho")
-        group = QActionGroup(sizes)
-        for s in SCALE_PRESETS:
-            a = QAction(f"{round(s * 100)}%", sizes, checkable=True)
-            a.triggered.connect(lambda _=False, v=s: self._set_scale(v))
-            group.addAction(a)
-            sizes.addAction(a)
-        sizes.aboutToShow.connect(lambda: [a.setChecked(abs(SCALE_PRESETS[i] - self._scale) < 0.01)
-                                           for i, a in enumerate(group.actions())])
+        # o tamanho fica em Preferências → Aparência (1.1.0, pedido do usuário)
         m.addSeparator()
         if self._use_tray and QSystemTrayIcon.isSystemTrayAvailable():
             self._act_vis = m.addAction("Ocultar", self.toggleVisible)
@@ -244,6 +269,7 @@ class WindowShell(QObject):
             w.showNormal()
         w.raise_()
         w.requestActivate()
+        self.appeared.emit()
         if w.isActive():                 # já estava em foco: nada a esperar
             QTimer.singleShot(1500, lambda: self._set_popup(False))
 
@@ -264,6 +290,7 @@ class WindowShell(QObject):
             self._win.show()
             self._win.raise_()
             self._win.requestActivate()
+            self.appeared.emit()
 
 
 def _tray_icon() -> QIcon:

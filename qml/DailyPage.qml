@@ -2,19 +2,78 @@ import QtQuick
 import PaperKit
 
 // Folha principal: cabeçalho, frase do dia e a faixa do dia (preferência, padrão
-// 06–24) com agenda.linesPerHour linhas por hora. A pauta ocupa sempre a mesma
-// altura: faixa menor = linhas mais altas; faixa que não cabe com folga = 1 linha
-// por hora (agenda/layout.py). A engrenagem troca o conteúdo pelas preferências.
+// 06–24) com agenda.linesPerHour linhas por hora. A engrenagem troca o conteúdo
+// pelas preferências.
+// Altura da linha (1.1.0, pedido do usuário): quem manda é o tamanho da letra
+// (preferência fontSize; theme.layout.linePitch acompanha). Faixa curta: as linhas
+// esticam até o fim da folha, como antes. Faixa que não cabe: a pauta rola dentro da
+// folha (scrollY), e ao aparecer a hora atual fica a 25% do topo do que se vê.
 Item {
     id: page
     readonly property var maskMargins: ({ l: 46, t: 14, r: 28, b: 30 })
     readonly property real firstLineY: theme.layout.firstLineY
-    readonly property real linesBottom: theme.layout.linesBottom    // a pauta termina sempre aqui
+    readonly property real linesBottom: theme.layout.linesBottom    // a folha mostra a pauta até aqui
     readonly property int lineCount: agenda.lineCount
-    readonly property real pitch: (linesBottom - firstLineY) / lineCount
-    // y do minuto m (minutos desde as 00:00) na folha
+    readonly property real room: linesBottom - firstLineY            // altura visível da pauta
+    readonly property real pitch: Math.max(theme.layout.linePitch, room / lineCount)
+    // A rolagem para em linha inteira (o topo nunca mostra meia linha cortada): o fim
+    // é arredondado para cima, e embaixo da última linha pode sobrar papel em branco.
+    readonly property real maxScroll: {
+        var over = lineCount * pitch - room
+        return over > 0.5 ? Math.ceil(over / pitch - 0.01) * pitch : 0
+    }
+    property real scrollY: 0                                         // 0 = 1ª linha no topo
+    onMaxScrollChanged: scrollTo(scrollY)
+    function scrollTo(y) { scrollY = Math.max(0, Math.min(maxScroll, y)) }
+    function toLine(y) { return Math.round(y / pitch) * pitch }
+    // mostra o trecho [top, bottom] da pauta (0 = 1ª linha), rolando o mínimo
+    function ensureVisible(top, bottom) {
+        if (top < scrollY) scrollTo(Math.floor(top / pitch + 0.01) * pitch)
+        else if (bottom > scrollY + room)
+            scrollTo(Math.min(Math.floor(top / pitch + 0.01), Math.ceil((bottom - room) / pitch - 0.01)) * pitch)
+    }
+    // a hora atual a 25% do topo: 75% do que se vê é o que ainda vem
+    function scrollToNow() {
+        var d = new Date()
+        var y = (d.getHours() * 60 + d.getMinutes() - agenda.viewStart) * pitch / agenda.minutesPerLine
+        scrollTo(toLine(y - room * 0.25))
+    }
+    readonly property bool onScreen: Window.visibility !== Window.Hidden
+                                     && Window.visibility !== Window.Minimized
+    onOnScreenChanged: if (onScreen) Qt.callLater(scrollToNow)
+    Connections { target: shell; function onAppeared() { page.scrollToNow() } }
+    // ↑/↓ e Tab levam a pauta junto: a linha (ou o bloco) em edição fica à vista
+    function revealFocus() {
+        var w = page.Window.window
+        var hit = null
+        for (var f = w ? w.activeFocusItem : null; f; f = f.parent) {
+            if (!hit && f.lineInHour !== undefined && f.index !== undefined)        // uma TaskLine
+                hit = { top: f.index * pitch, h: pitch }
+            else if (!hit && f.block !== undefined)                                // um BlockCard
+                hit = { top: f.y - firstLineY, h: Math.min(f.height, room) }
+            if (f === scroller) {
+                if (hit) ensureVisible(hit.top, hit.top + hit.h)
+                return
+            }
+        }
+    }
+    // "anotar agora" da cutucada: hoje, a hora atual à vista e o cursor na linha dela
+    function writeNow() {
+        settingsOpen = false
+        if (!agenda.isToday) agenda.goToday()
+        scrollToNow()
+        var d = new Date()
+        var i = Math.floor((d.getHours() * 60 + d.getMinutes() - agenda.viewStart) / agenda.minutesPerLine)
+        i = Math.max(0, Math.min(lineCount - 1, i))
+        Qt.callLater(function() {
+            var it = lines.itemAt(i)
+            if (!it) return
+            if (it.freeCol >= 0) it.focusBlank()
+            else it.focusEditor(0)
+        })
+    }
+    // y do minuto m (minutos desde as 00:00) na folha (no conteúdo que rola)
     function minuteY(m) { return firstLineY + (m - agenda.viewStart) * pitch / agenda.minutesPerLine }
-    Binding { target: agenda; property: "lineRoom"; value: page.linesBottom - page.firstLineY }
     readonly property real linesX: 44
     readonly property real taskX: 56
     // área dos blocos: a caixa do bloco alinha com a caixa das linhas
@@ -70,7 +129,7 @@ Item {
         target: shell
         function onWindowPressed(x, y) {
             if (!page.openBlockId && page.openLine < 0) return
-            var q = page.mapFromItem(null, x, y)
+            var q = scroller.mapFromItem(null, x, y)         // coordenadas da pauta que rola
             var top = page.firstLineY + page.openFirst * page.pitch
             var bottom = page.firstLineY + (page.openLast + 1) * page.pitch
             if (q.x < 0 || q.x > page.width || q.y < top || q.y > bottom)
@@ -80,6 +139,7 @@ Item {
     Connections {
         target: page.Window.window
         function onActiveFocusItemChanged() {
+            page.revealFocus()
             if (!page.openBlockId && page.openLine < 0) return
             for (var f = page.Window.window.activeFocusItem; f; f = f.parent) {
                 if (f.lineInHour !== undefined && f.index !== undefined) {     // uma TaskLine
@@ -223,43 +283,107 @@ Item {
             color: theme.palette.inkMuted
         }
 
-        RuledLines {
-            x: page.linesX
+        // A pauta (linhas, horas e blocos) rola dentro desta janela; o resto da folha
+        // fica parado. Dentro de `scroller` valem as coordenadas da própria página
+        // (firstLineY + i × pitch), deslocadas por scrollY.
+        Item {
+            id: pautaView
+            objectName: "pautaView"
             y: page.firstLineY - 4
-            width: page.width - page.linesX - 30
-            height: page.lineCount * page.pitch + 8
-            count: page.lineCount
-            pitch: page.pitch
-            majorEvery: agenda.linesPerHour
-            minorInset: page.taskX + theme.layout.hourColumn - page.linesX - 6
-            seedKey: "agenda.rules." + agenda.selectedDate   // traço muda com o dia
-        }
+            width: page.width
+            height: page.room + 8
+            clip: true
 
-        Repeater {
-            id: lines
-            model: agenda.slots
-            delegate: TaskLine {
-                x: page.taskX
-                y: page.firstLineY + index * page.pitch
-                width: page.width - page.taskX - 34
-                height: page.pitch
-                areaX: page.blockX - page.taskX
-                areaW: page.areaW
-                onZoomRequested: (id) => page.zoomRequested(id)
-                onTimeEditRequested: (id, anchor, sc) => page.timeEditRequested(id, anchor, sc)
-                onRepeatRequested: (id) => page.repeatRequested(id)
-                onAddRequested: page.openLineAt(index)
-                onMoveFocus: (d, col) => {
-                    // pula as linhas que estão sob blocos
-                    var j = index + d
-                    while (lines.itemAt(j) && lines.itemAt(j).covered) j += d
-                    var it = lines.itemAt(j)
-                    if (it) it.focusEditor(col)
+            WheelHandler {
+                target: null
+                enabled: page.maxScroll > 0
+                onWheel: (ev) => {
+                    if (ev.pixelDelta.y !== 0)                    // touchpad: contínuo
+                        page.scrollTo(page.scrollY - ev.pixelDelta.y)
+                    else                                          // roda: 3 linhas por "clique"
+                        page.scrollTo(page.toLine(page.scrollY - ev.angleDelta.y / 120 * page.pitch * 3))
                 }
             }
-        }
 
-        // Eventos de dia inteiro: post-its de cada lado da frase do dia (por cima das linhas)
+            Item {
+                id: scroller
+                y: -pautaView.y - page.scrollY
+                width: page.width
+                height: page.height + page.maxScroll
+
+                RuledLines {
+                    x: page.linesX
+                    y: page.firstLineY - 4
+                    width: page.width - page.linesX - 30
+                    height: page.lineCount * page.pitch + 8
+                    count: page.lineCount
+                    pitch: page.pitch
+                    majorEvery: agenda.linesPerHour
+                    minorInset: page.taskX + theme.layout.hourColumn - page.linesX - 6
+                    seedKey: "agenda.rules." + agenda.selectedDate   // traço muda com o dia
+                }
+
+                Repeater {
+                    id: lines
+                    model: agenda.slots
+                    delegate: TaskLine {
+                        x: page.taskX
+                        y: page.firstLineY + index * page.pitch
+                        width: page.width - page.taskX - 34
+                        height: page.pitch
+                        areaX: page.blockX - page.taskX
+                        areaW: page.areaW
+                        onZoomRequested: (id) => page.zoomRequested(id)
+                        onTimeEditRequested: (id, anchor, sc) => page.timeEditRequested(id, anchor, sc)
+                        onRepeatRequested: (id) => page.repeatRequested(id)
+                        onAddRequested: page.openLineAt(index)
+                        onMoveFocus: (d, col) => {
+                            // pula as linhas que estão sob blocos
+                            var j = index + d
+                            while (lines.itemAt(j) && lines.itemAt(j).covered) j += d
+                            var it = lines.itemAt(j)
+                            if (it) it.focusEditor(col)
+                        }
+                    }
+                }
+
+                // Eventos longos, pelo minuto exato: 07:15 começa no meio da linha das 07:00.
+                // Lado a lado só quando os horários se cruzam: colunas iguais, até 4.
+                Repeater {
+                    model: agenda.blocks
+                    delegate: BlockCard {
+                        required property var modelData
+                        block: modelData
+                        x: page.colX(modelData.column, modelData.ncols)
+                        width: page.colW(modelData.ncols)
+                        originY: page.minuteY(0)
+                        pxPerMin: page.pitch / agenda.minutesPerLine
+                        onZoomRequested: page.zoomRequested(modelData.itemId)
+                        onTimeClicked: (anchor, sc) => page.timeEditRequested(modelData.itemId, anchor, sc)
+                        onRepeatRequested: page.repeatRequested(modelData.itemId)
+                        onSplitRequested: {
+                            // o bloco vai para a direita e o cursor entra na 1ª linha liberada;
+                            // este delegado é recriado: guarda as referências antes
+                            var id = modelData.itemId, ag = agenda, rows = lines
+                            page.openLine = -1             // uma coisa aberta de cada vez
+                            var v0 = agenda.viewStart, mpl = agenda.minutesPerLine
+                            var first = Math.floor((modelData.start - v0) / mpl)
+                            page.openFirst = first
+                            page.openLast = Math.ceil((modelData.end - v0) / mpl) - 1
+                            page.openBlockId = id
+                            Qt.callLater(function() {
+                                ag.setOpenLine(-1)
+                                ag.setSplit(id, true)
+                                var it = rows.itemAt(first); if (it) it.focusEditor(0)
+                            })
+                        }
+                    }
+                }
+            }   // scroller
+        }       // pautaView
+
+        // Eventos de dia inteiro: post-its de cada lado da frase do dia (por cima das
+        // linhas; ficam parados quando a pauta rola)
         AllDayStickers {
             id: stickers
             objectName: "allDayStickers"
@@ -277,36 +401,44 @@ Item {
             onOpen: (id) => page.zoomRequested(id)
         }
 
-        // Eventos longos, pelo minuto exato: 07:15 começa no meio da linha das 07:00.
-        // Lado a lado só quando os horários se cruzam: colunas iguais, até 4.
-        Repeater {
-            model: agenda.blocks
-            delegate: BlockCard {
-                required property var modelData
-                block: modelData
-                x: page.colX(modelData.column, modelData.ncols)
-                width: page.colW(modelData.ncols)
-                originY: page.minuteY(0)
-                pxPerMin: page.pitch / agenda.minutesPerLine
-                onZoomRequested: page.zoomRequested(modelData.itemId)
-                onTimeClicked: (anchor, sc) => page.timeEditRequested(modelData.itemId, anchor, sc)
-                onRepeatRequested: page.repeatRequested(modelData.itemId)
-                onSplitRequested: {
-                    // o bloco vai para a direita e o cursor entra na 1ª linha liberada;
-                    // este delegado é recriado: guarda as referências antes
-                    var id = modelData.itemId, ag = agenda, rows = lines
-                    page.openLine = -1             // uma coisa aberta de cada vez
-                    var v0 = agenda.viewStart, mpl = agenda.minutesPerLine
-                    var first = Math.floor((modelData.start - v0) / mpl)
-                    page.openFirst = first
-                    page.openLast = Math.ceil((modelData.end - v0) / mpl) - 1
-                    page.openBlockId = id
-                    Qt.callLater(function() {
-                        ag.setOpenLine(-1)
-                        ag.setSplit(id, true)
-                        var it = rows.itemAt(first); if (it) it.focusEditor(0)
-                    })
+        // Barra de rolagem da pauta, na margem direita (só quando a faixa não cabe):
+        // traço fino como o das preferências; arrastar ou clicar no trilho rola.
+        Item {
+            id: scrollBar
+            objectName: "pautaScrollBar"
+            visible: page.maxScroll > 0
+            x: page.width - 27
+            y: page.firstLineY
+            width: 14
+            height: page.room
+            readonly property real thumbH: Math.max(28, height * page.room / (page.room + page.maxScroll))
+            readonly property real travel: height - thumbH
+            readonly property real thumbY: page.maxScroll > 0 ? travel * page.scrollY / page.maxScroll : 0
+            Rectangle {
+                x: (parent.width - width) / 2
+                y: scrollBar.thumbY
+                width: theme.folder.scrollWidth * (barArea.containsMouse || barArea.pressed ? 1.6 : 1)
+                height: scrollBar.thumbH
+                radius: width / 2
+                color: barArea.containsMouse || barArea.pressed ? theme.palette.inkMuted : theme.palette.inkFaint
+            }
+            MouseArea {
+                id: barArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                property real grab: 0
+                function follow(my) {
+                    if (scrollBar.travel > 0)
+                        page.scrollTo((my - grab) / scrollBar.travel * page.maxScroll)
                 }
+                onPressed: (mouse) => {
+                    var onThumb = mouse.y >= scrollBar.thumbY && mouse.y <= scrollBar.thumbY + scrollBar.thumbH
+                    grab = onThumb ? mouse.y - scrollBar.thumbY : scrollBar.thumbH / 2
+                    follow(mouse.y)
+                }
+                onPositionChanged: (mouse) => { if (pressed) follow(mouse.y) }
+                onReleased: page.scrollTo(page.toLine(page.scrollY))     // solta em linha inteira
             }
         }
     }

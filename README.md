@@ -6,15 +6,17 @@ calendário do mês e o bilhete das próximas tarefas, sem janela nem barra de t
 
 ![Agenda Insistente](docs/captura.png)
 
-**Versão 1.0.0-beta.1 (versão de testes).** Funciona no Linux (X11; testada no Linux Mint
-22.3 com Cinnamon). O Windows 11 está em teste. Wayland não foi testado.
+**Versão 1.1.0.** Funciona no Linux (X11; testada no Linux Mint 22.3 com Cinnamon) e no
+Windows 11. Wayland não foi testado.
 
 - Tarefas por horário, em linhas de meia hora; eventos longos viram blocos que se arrastam e
   esticam com o mouse.
 - Tarefas importantes (✱), repetição (todo dia, dias da semana, todo mês…), pendentes de dias
   anteriores.
 - Lembretes: a agenda volta ao primeiro plano em intervalos e antes de cada tarefa, sem
-  atrapalhar tela cheia nem os programas que você escolher.
+  atrapalhar tela cheia nem os programas que você escolher. Se ficar horas sem ser usada,
+  ela aparece "do nada" (até 2 vezes por dia) com um bilhete para você não esquecer que
+  tem agenda.
 - Google Agenda: as tarefas sincronizam nos dois sentidos (casa, trabalho, celular) e as
   outras agendas da conta aparecem para leitura.
 - Linha de comando (`agendactl`) e servidor MCP: tudo o que se faz na tela, uma IA também faz.
@@ -65,7 +67,12 @@ As antigas ficam como cópia de segurança.
 ## Como usar
 
 - **Mover:** arraste qualquer área vazia do papel (título, margens, bilhetes).
-- **Tamanho:** arraste o canto dobrado do bilhete "Próximas tarefas", ou use Ctrl + / Ctrl − / Ctrl 0.
+- **Tamanho:** engrenagem → **Aparência** → "Agenda na tela" (em %), ou arraste o canto dobrado
+  do bilhete "Próximas tarefas", ou use Ctrl + / Ctrl − / Ctrl 0.
+- **Tamanho da letra:** engrenagem → **Aparência** → "Letra das tarefas" (12 a 24). As linhas
+  acompanham a letra: se o horário do dia não couber na folha, a agenda ganha uma barra de
+  rolagem (roda do mouse ou arrastar a barra). Quando a agenda aparece, ela rola até a hora
+  atual, com o que ainda vem embaixo.
 - **Fechar / minimizar:** × e – no canto superior direito da agenda (Ctrl+Q também fecha).
 - **Menu:** clique com o botão direito no papel, ou no ícone da bandeja.
 - **Escrever:** clique numa linha de hora e digite. Enter ou sair do campo grava; Esc desfaz.
@@ -93,12 +100,10 @@ As antigas ficam como cópia de segurança.
   só a faixa escolhida em engrenagem → **Agenda** (padrão das 06 às 24; pelo menos 6 horas).
   O que estiver marcado fora da faixa aparece na primeira ou na última linha, com o horário
   em **marca-texto vermelho**. Uma tarefa não passa da meia-noite.
-- **Linhas por hora:** 2 (uma por meia hora) ou 1. No automático, a agenda usa 1 quando
-  as linhas de meia hora ficariam apertadas (faixa longa ou agenda pequena na tela). Com 1
-  linha por hora continua dando para marcar qualquer horário ("7h30 Café" vai para a linha
-  das 7h, com o horário na frente).
+- **Linhas por hora:** 2 (uma por meia hora) ou 1. Com 1 linha por hora continua dando para
+  marcar qualquer horário ("7h30 Café" vai para a linha das 7h, com o horário na frente).
 - **Preferências:** a engrenagem vira a página numa pasta com abas: **Aparência**
-  (marca-texto), **Agenda** (horário do dia, linhas por hora, bilhete "Próximas tarefas"),
+  (tamanho, letra, marca-texto), **Agenda** (horário do dia, linhas por hora, bilhete "Próximas tarefas"),
   **Lembretes** e **Sincronização** (Google Agenda). Ctrl+Tab troca de aba.
 - **Pendentes:** tarefas não concluídas de dias anteriores (eventos longos também)
   aparecem num marcador vermelho no topo da folha ("3 pendentes"), que treme a cada 6,5 s

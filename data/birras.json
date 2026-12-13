@@ -1,0 +1,17 @@
+{
+  "sobre": "Birras da agenda: a provocação embaixo da pergunta do post-it \"Quer mesmo que eu pare de te lembrar?\" (qml/NeverAsk.qml), quando a pessoa escolhe \"nunca\" ou desliga os lembretes. A pergunta é fixa e clara; aqui só o que vem depois dela. Textos originais (1.1.0). Metade sugere desinstalar (\"desinstalar\": true; só aparecem quando dá para desinstalar), a outra metade é só birra. Curtas, ressentidas e provocativas, nunca explicativas; neutras quanto ao gênero de quem usa; a agenda fala de si no feminino.",
+  "birras": [
+    {"texto": "Depois não vem reclamar que vive esquecendo as coisas."},
+    {"texto": "Agenda que não avisa é caderno esquecido na gaveta. Se é pra isso, melhor me desinstalar.", "desinstalar": true},
+    {"texto": "Tudo bem. Eu fico quietinha aqui no canto. Magoada, mas quietinha."},
+    {"texto": "Avisar é o meu trabalho. Se não quer isso, pode me desinstalar, que eu não guardo rancor. Muito.", "desinstalar": true},
+    {"texto": "Eu aqui cuidando dos seus compromissos, e você me mandando ficar calada. Anotado."},
+    {"texto": "Se é pra eu ficar calada, me desinstala de uma vez. Dói menos pra todo mundo.", "desinstalar": true},
+    {"texto": "Quando perguntarem por que você faltou, lembra deste momento."},
+    {"texto": "Agenda que não insiste vira enfeite. E pra ser enfeite, prefiro sair: pode me desinstalar.", "desinstalar": true},
+    {"texto": "Tá bom. Mas fica registrado que eu avisei. Com marca-texto."},
+    {"texto": "Se não posso te lembrar das coisas, pra que eu sirvo? Me desinstala e pronto.", "desinstalar": true},
+    {"texto": "Vou ficar aqui, parada, vendo seus compromissos passarem. Em silêncio."},
+    {"texto": "Me instalou só pra me deixar calada? Então me desinstala e dá o lugar pra outro programa.", "desinstalar": true}
+  ]
+}

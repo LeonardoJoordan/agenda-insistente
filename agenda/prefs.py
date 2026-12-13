@@ -13,14 +13,16 @@ DEFAULTS: dict[str, object] = {
     "upcomingDays": 30,             # próximas: só o que acontece até N dias à frente (0 = sem limite)
     "dayStart": 6,                  # horário do dia na página: começa nesta hora (0–23) …
     "dayEnd": 24,                   # … e termina nesta (1–24); pelo menos MIN_DAY_HOURS
-    "linesPerHour": 0,              # 0 = automático (2 se couber com folga na tela, senão 1), 1 ou 2
+    "linesPerHour": 0,              # 1 ou 2; 0 (o antigo "automático") vale 2
+    "fontSize": 14,                 # letra das tarefas (= theme type.baseSize); a linha acompanha
     "nagEnabled": True,             # o diferencial: a agenda aparece sozinha
-    "nagIntervalMin": 120,          # aparecer a cada N minutos se houver pendências
+    "nagIntervalMin": 120,          # aparecer a cada N minutos se houver pendências; 0 = nunca
+                                    # (nem isso nem as cutucadas; o aviso por tarefa continua)
     "nagScope": "today",            # "today" (não concluídas de hoje) | "overdue" (horário já passou)
     "reminderLeadMin": 5,           # aviso antes de cada tarefa; -1 = desligado, 0 = na hora
     "blockFullscreen": True,        # não aparecer com app em tela cheia
     "blockedApps": "",              # JSON [{id, name, icon, keys}] (agenda/apps.py)
-    "showAfterBlocked": True,       # ao fechar o programa que bloqueava, aparecer em seguida
+    "showAfterBlocked": True,       # ao sair do programa que bloqueava (fechar, minimizar, trocar), aparecer
 }
 
 
@@ -36,19 +38,24 @@ PREF_INFO: dict[str, dict] = {
                  "choices": list(range(0, 24))},
     "dayEnd": {"desc": "horário do dia: a página termina nesta hora (1–24; 24 = meia-noite)",
                "choices": list(range(1, 25))},
-    "linesPerHour": {"desc": "linhas por hora na página: 0 = automático (2, ou 1 se faltar espaço "
-                             "na tela), 1 ou 2", "choices": [0, 1, 2]},
+    "linesPerHour": {"desc": "linhas por hora na página: 2 (uma a cada meia hora) ou 1; "
+                             "0 vale 2", "choices": [0, 1, 2]},
+    "fontSize": {"desc": "tamanho da letra das tarefas (12–24; padrão 14). A altura das linhas "
+                         "acompanha; se a faixa do dia não couber na folha, a pauta rola",
+                 "choices": list(range(12, 25))},
     "nagEnabled": {"desc": "a agenda aparece sozinha na tela (lembretes)"},
-    "nagIntervalMin": {"desc": "com tarefas por fazer, aparecer a cada N minutos (0 = nunca)",
+    "nagIntervalMin": {"desc": "com tarefas por fazer, aparecer a cada N minutos; 0 = nunca (sem isso e sem as "
+                                "cutucadas; o aviso antes de cada tarefa continua)",
                        "choices": [60, 120, 180, 0]},
     "nagScope": {"desc": "o que conta como por fazer: todas as de hoje ou só as atrasadas",
                  "choices": ["today", "overdue"]},
     "reminderLeadMin": {"desc": "avisar N minutos antes de cada tarefa (-1 = não, 0 = na hora)",
                         "choices": [-1, 0, 5, 15, 30]},
     "blockFullscreen": {"desc": "não aparecer com um programa em tela cheia"},
-    "blockedApps": {"desc": "programas com prioridade (não aparecer com eles abertos); "
+    "blockedApps": {"desc": "programas com prioridade (não aparecer enquanto um deles é a janela em uso); "
                             "use a ferramenta própria para escolher"},
-    "showAfterBlocked": {"desc": "aparecer assim que o programa que impedia fechar"},
+    "showAfterBlocked": {"desc": "aparecer assim que você sair do programa que impedia (fechar, minimizar ou "
+                                  "trocar de janela)"},
 }
 
 

@@ -42,21 +42,59 @@ Item {
         font.pixelSize: theme.layout.upcomingTitleSize
         color: theme.palette.title
     }
+    // "TODAS | ✱ IMPORTANTES": escolher no próprio bilhete (1.1.0, pedido do usuário; antes
+    // ficava em Preferências → Agenda). A escolhida ganha duas passadas de marca-texto.
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
         y: theme.layout.upcomingSubtitleY
-        spacing: 4
-        InkStar {
-            visible: !note.showAll
-            width: 24; height: 24; active: true; seedKey: "upcoming.star"
-            anchors.verticalCenter: parent.verticalCenter
-        }
-        Text {
-            textFormat: Text.PlainText
-            text: note.showAll ? "TODAS" : "IMPORTANTES"
-            font.family: theme.fonts.display
-            font.pixelSize: 20
-            color: theme.palette.inkMuted
+        spacing: theme.layout.upcomingModeGap
+        Repeater {
+            model: [{ value: "all", label: "TODAS", tip: "Mostrar todas as próximas tarefas" },
+                    { value: "important", label: "IMPORTANTES", tip: "Mostrar só as importantes (✱)" }]
+            delegate: Item {
+                id: mode
+                required property var modelData
+                readonly property bool picked: prefs.upcomingMode === modelData.value
+                objectName: "upcoming." + modelData.value
+                width: modeRow.width
+                height: modeRow.height
+                MarkerScrub {
+                    visible: mode.picked
+                    z: -1
+                    readonly property real over: theme.scrub.overshoot * modeRow.width
+                    x: -over
+                    width: modeRow.width + 2 * over
+                    y: modeRow.height * 0.04
+                    height: modeRow.height * 0.96
+                    customColor: prefs.markerColor
+                    seedKey: "upcoming.mode." + mode.modelData.value
+                }
+                Row {
+                    id: modeRow
+                    spacing: 4
+                    InkStar {
+                        visible: mode.modelData.value === "important"
+                        width: 22; height: 22; active: true; seedKey: "upcoming.star"
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Text {
+                        textFormat: Text.PlainText
+                        text: mode.modelData.label
+                        font.family: theme.fonts.display
+                        font.pixelSize: 20
+                        color: mode.picked || modeArea.containsMouse ? theme.palette.ink : theme.palette.inkMuted
+                    }
+                }
+                MouseArea {
+                    id: modeArea
+                    anchors.fill: parent
+                    anchors.margins: -6
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onContainsMouseChanged: containsMouse ? hoverTip.show(mode, mode.modelData.tip) : hoverTip.hide(mode)
+                    onClicked: prefs.upcomingMode = mode.modelData.value
+                }
+            }
         }
     }
 
