@@ -17,6 +17,41 @@ Item {
     property int previewStart: entry.startMin
     property int previewEnd: entry.endMin
 
+    // ---- arrastar (TaskDrag): na folha, anda de linha em linha e guarda os minutos
+    // (07:15 uma linha abaixo = 07:45); o ajuste fino é clicar no horário. A tarefa fica
+    // clarinha no lugar dela e a tirinha de papel mostra onde vai ficar.
+    property bool moving: false
+    property int moveLines: 0
+    function dragInfo() {
+        return { itemId: itemId, title: entry.title, timeLabel: entry.timeLabel, line: true,
+                 recurring: !!entry.recurring }
+    }
+    function dragUpdate(dy, over) {
+        moving = true
+        if (!over || entry.off) { moveLines = 0; return }   // fora da faixa do dia: só muda de data
+        var mpl = agenda.minutesPerLine
+        var lo = Math.ceil((agenda.viewStart - entry.startMin) / mpl)
+        var hi = Math.floor((agenda.viewEnd - entry.endMin) / mpl)
+        moveLines = Math.max(Math.min(lo, 0), Math.min(Math.max(hi, 0), Math.round(dy / height)))
+    }
+    function dragRect(td) {
+        var p = entryItem.mapToItem(td, 0, 0)
+        return { x: p.x - theme.layout.blockPad, y: p.y + moveLines * height + 1,
+                 w: width + theme.layout.blockPad, h: height }
+    }
+    function dragLabel() {
+        return entry.off ? entry.timeLabel : clock(entry.startMin + moveLines * agenda.minutesPerLine)
+    }
+    function dragChanged() { return moveLines !== 0 }
+    function dragCommit() {
+        var d = moveLines * agenda.minutesPerLine
+        var id = itemId, s = entry.startMin + d, e = entry.endMin + d
+        editor.needScope(taskDrag.card, function(sc) { taskDrag.clear(); entryItem.timesRequested(id, s, e, sc) },
+                         function() { taskDrag.cancel() })
+    }
+    function dragEnd() { moving = false; moveLines = 0 }
+    Component.onDestruction: if (taskDrag) taskDrag.sourceGone(entryItem)
+
     // scope: tarefa que repete, "day" (só este dia) ou "following" (este e os próximos)
     signal commitText(string itemId, string text, bool editing, string scope)
     signal doneRequested(string itemId, bool value, bool editing)
@@ -29,6 +64,8 @@ Item {
 
     function focusEditor(scope) { editor.focusEditor(scope) }
     function sync() { editor.syncText() }
+    readonly property bool selected: itemId !== "" && agendaPage.selectedId === itemId
+    function act(what) { editor.act(what) }          // atalhos da tarefa selecionada
     function clock(m) {
         var t = m % 1440
         var h = Math.floor(t / 60), mm = t % 60
@@ -57,9 +94,21 @@ Item {
         }
     }
 
+    InkCorners {
+        visible: entryItem.selected && !entryItem.moving && !entryItem.stretching
+        x: -theme.layout.blockPad
+        width: entryItem.width + theme.layout.blockPad + theme.select.lineOut   // sem encostar na borracha
+        height: entryItem.height
+        seedKey: entryItem.seedKey + ".select"
+    }
+
     TaskEditor {
         id: editor
+        selected: entryItem.selected
+        onSelectRequested: agendaPage.selectTask(entryItem.itemId)
         anchors.fill: parent
+        dragSource: entryItem
+        opacity: entryItem.moving ? theme.drag.dimOpacity : 1
         title: entryItem.entry.title
         done: entryItem.entry.done
         important: entryItem.entry.important

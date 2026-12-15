@@ -34,6 +34,7 @@ Window {
         DailyPage {
             id: agendaPage; objectName: "agendaPage"; x: 70; y: 30; width: 690; height: 945
             veil: win.veiled ? 1 : 0     // véu branco: esmaece sem ficar transparente
+            interactive: !win.veiled && !scopeAsk.shown && !taskDrag.dragging
             Behavior on veil { NumberAnimation { duration: theme.zoom.fadeMs } }
             onZoomRequested: (id) => zoom.open(id)
             onTimeEditRequested: (id, anchor, sc) => timeEdit.open(id, anchor, sc)
@@ -85,6 +86,16 @@ Window {
             onShownChanged: win.updateMask()
         }
 
+        // arrastar uma tarefa: outro horário (na folha) ou outro dia (no calendário)
+        TaskDrag {
+            id: taskDrag
+            objectName: "taskDrag"
+            anchors.fill: parent
+            page: agendaPage
+            calendar: calendarNote
+            onPhaseChanged: win.updateMask()
+        }
+
         // "só este dia / este e os próximos": antes de editar uma tarefa que repete.
         // Por cima de tudo (pode abrir sobre o post-it da lupa); qualquer componente
         // da janela chama scopeAsk.ask(…).
@@ -133,13 +144,15 @@ Window {
     }
     // trocar de janela (clicar fora do app) fecha o post-it; a cutucada não (ela pode ter
     // aparecido sem foco) nem o "Ei! Espera aí" (uma decisão que a pessoa ainda vai tomar)
-    onActiveChanged: if (!active) { scopeAsk.cancel(); eraseAsk.close(); zoom.close(); timeEdit.close(true); pending.close(); repeatNote.close() }
+    onActiveChanged: if (!active) { if (taskDrag.dragging) taskDrag.abort(); scopeAsk.cancel(); eraseAsk.close(); zoom.close(); timeEdit.close(true); pending.close(); repeatNote.close() }
     readonly property bool veiled: zoom.shown || timeEdit.shown || pending.shown || repeatNote.shown
                                    || eraseAsk.shown || nudge.shown || neverAsk.shown
 
     // A máscara define onde a janela existe: fora das folhas, o clique
     // passa para o que estiver atrás.
     function updateMask() {
+        // arrastando uma tarefa: a tirinha passa pelo vão entre as folhas
+        if (taskDrag.dragging) { shell.setMask([Qt.rect(0, 0, win.width, win.height)]); return }
         var rects = []
         // aberto, o post-it entra na máscara: ele fica em parte sobre o vão entre as folhas
         var sheets = [agendaPage, calendarNote, upcomingNote]

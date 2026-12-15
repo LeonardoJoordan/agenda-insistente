@@ -62,6 +62,7 @@ Item {
             var e = line.entryFor(agenda.resolveId(id))
             if (!e) return
             e.stretching = false
+            e.dragEnd()
             e.sync()
             if (refocus) e.focusEditor(scope)
         })

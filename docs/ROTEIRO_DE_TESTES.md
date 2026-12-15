@@ -38,3 +38,4 @@ mais leve. Isso precisa ser confirmado no T480.
 
 | 21 | Primeira abertura da versão nova: os dados da versão antiga (pastas AgendaPrototipo) aparecem | | | |
 | 22 | Preferências → Sobre: versão certa; "copiar as informações" e "abrir a pasta dos registros" funcionam | | | |
+| 23 | Arrastar uma tarefa de uma linha para outro horário e para um dia do calendário: acompanha o mouse sem piscar, cai no lugar certo; um clique só seleciona e dois cliques editam | | | |

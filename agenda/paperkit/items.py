@@ -853,6 +853,26 @@ class InkStar(InkItem):
 
 
 @QmlElement
+class InkCorners(InkItem):
+    """Quatro cantinhos à caneta em volta do que está selecionado (tokens `select`)."""
+    DEFAULT_TONE = "check"
+
+    def draw(self, p, t):
+        cfg = t.section("select")
+        W, H = self.width(), self.height()
+        m = 2.0
+        size = min(float(cfg.get("corner", 8)), (W - 2 * m) * 0.3, (H - 2 * m) * 0.36)
+        w = float(cfg.get("stroke", 1.6))
+        ink = t.color(self.tone)
+        corners = [(m, m, 1, 1), (W - m, m, -1, 1), (W - m, H - m, -1, -1), (m, H - m, 1, -1)]
+        for k, (x, y, dx, dy) in enumerate(corners):
+            # um traço só: entra por um lado, vira no canto e sai pelo outro
+            pts = wobble_line(x + dx * size, y, x, y, self.seed("h", k), 0.35, 12, step=1.2)
+            pts += wobble_line(x, y, x, y + dy * size, self.seed("v", k), 0.35, 12, step=1.2)[1:]
+            fill_ink(p, pts, w, self.seed("cw", k), ink, taper=4, min_ratio=0.45)
+
+
+@QmlElement
 class HandCircle(InkItem):
     """Círculo à mão (dia atual no calendário)."""
     DEFAULT_TONE = "accent"

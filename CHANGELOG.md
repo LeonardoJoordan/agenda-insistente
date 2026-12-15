@@ -1,5 +1,18 @@
 # Mudanças
 
+## 1.2.0 (15/12/2026)
+
+- Arrastar qualquer tarefa, também as de uma linha: apertar no texto (ou no horário) e
+  puxar muda o horário. A de linha anda de linha em linha e guarda os minutos (07:15 → 07:45).
+- Adiar arrastando: solta num dia do calendário, a tarefa (ou o bloco) vai para aquele dia,
+  no mesmo horário. Parar numa seta do calendário vira o mês. Dias que já passaram não
+  aceitam. Numa tarefa que repete, só aquela vez muda de dia. Esc no meio desiste.
+- Com letra grande, segurar a tarefa perto do alto ou do pé da folha rola a pauta.
+- Um clique seleciona a tarefa (ou o bloco); dois cliques editam, com o cursor onde se
+  clicou. Antes, um clique só já abria a edição. Selecionada, ela mostra os ícones e obedece
+  ao teclado: Enter ou F2 edita, Delete pergunta se apaga, Ctrl+D conclui, Ctrl+I destaca,
+  Esc solta. Linha vazia: um clique continua bastando para escrever.
+
 ## 1.1.0 (13/12/2026)
 
 - Tamanho da letra das tarefas em Preferências → Aparência (12 a 24). As linhas acompanham

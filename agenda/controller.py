@@ -619,6 +619,12 @@ class AgendaController(QObject):
         Evento longo continua longo (início e fim)."""
         self._run(lambda: self._svc.move(item_id, iso, start, end))
 
+    @Slot(str, str)
+    def moveToDay(self, item_id: str, iso: str) -> None:
+        """Outro dia, no mesmo horário (arrastar até o calendário). Move, não copia;
+        num dia de série, só aquele dia."""
+        self._run(lambda: self._svc.move(self.resolveId(item_id), iso))
+
     @Slot()
     def completeAllPending(self) -> None:
         self._svc.complete_all_pending()

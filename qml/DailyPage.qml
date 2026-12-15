@@ -74,6 +74,8 @@ Item {
     }
     // y do minuto m (minutos desde as 00:00) na folha (no conteúdo que rola)
     function minuteY(m) { return firstLineY + (m - agenda.viewStart) * pitch / agenda.minutesPerLine }
+    // um ponto de outro item, na altura da pauta (conta a rolagem): TaskDrag
+    function pautaYOf(item, x, y) { return scroller.mapFromItem(item, x, y).y }
     readonly property real linesX: 44
     readonly property real taskX: 56
     // área dos blocos: a caixa do bloco alinha com a caixa das linhas
@@ -94,6 +96,54 @@ Item {
     signal repeatRequested(string itemId)                  // ↻: abrir o post-it "Repetir"
     signal pendingRequested()                             // marcador vermelho: abrir as pendentes
     readonly property alias flag: flag
+
+    // Tarefa selecionada (um clique): cantinhos à caneta, ícones à vista e o teclado agindo
+    // sobre ela (Enter edita, Delete pergunta se apaga, Ctrl+D, Ctrl+I, Esc solta). Dois
+    // cliques editam. Só o id fica guardado: gravar recria os delegados.
+    property string selectedId: ""
+    property bool interactive: true        // sem post-it, pergunta ou arrasto por cima (Main.qml)
+    property bool selectionSettled: false  // já passou o prazo do duplo clique
+    Timer {
+        id: settleTimer
+        interval: Qt.styleHints.mouseDoubleClickInterval
+        onTriggered: page.selectionSettled = true
+    }
+    onSelectedIdChanged: if (!selectedId) { settleTimer.stop(); selectionSettled = false }
+    function selectTask(id) {
+        agendaContent.forceActiveFocus()       // um campo em edição grava antes
+        if (selectedId === id) return
+        selectionSettled = false
+        selectedId = id
+        settleTimer.restart()
+    }
+    function selectedTask() {
+        if (!selectedId) return null
+        for (var i = 0; i < blockRep.count; i++) {
+            var b = blockRep.itemAt(i)
+            if (b && b.block.itemId === selectedId) return b
+        }
+        for (var j = 0; j < lines.count; j++) {
+            var l = lines.itemAt(j), e = l ? l.entryFor(selectedId) : null
+            if (e) return e
+        }
+        return null
+    }
+    function actSelected(what) { var it = selectedTask(); if (it) it.act(what) }
+    Connections {
+        target: agenda
+        // um dia de série muda de id ao ser gravado; apagada ou em outro dia, solta
+        function onDayChanged() {
+            if (!page.selectedId) return
+            page.selectedId = agenda.resolveId(page.selectedId)
+            if (!page.selectedTask()) page.selectedId = ""
+        }
+    }
+    readonly property bool keysOnTask: selectedId !== "" && interactive && !settingsOpen
+    Shortcut { sequences: ["Return", "Enter", "F2"]; enabled: page.keysOnTask; onActivated: page.actSelected("edit") }
+    Shortcut { sequences: ["Delete", "Ctrl+Delete"]; enabled: page.keysOnTask; onActivated: page.actSelected("erase") }
+    Shortcut { sequence: "Ctrl+D"; enabled: page.keysOnTask; onActivated: page.actSelected("done") }
+    Shortcut { sequence: "Ctrl+I"; enabled: page.keysOnTask; onActivated: page.actSelected("important") }
+    Shortcut { sequence: "Esc"; enabled: page.keysOnTask; onActivated: page.selectedId = "" }
 
     // Bloco aberto pelo "+": linhas [openFirst, openLast] liberadas à esquerda.
     // Clicar fora dessas linhas (ou levar o cursor para outra) recolhe o bloco.
@@ -128,6 +178,11 @@ Item {
     Connections {
         target: shell
         function onWindowPressed(x, y) {
+            if (page.selectedId && page.interactive) {       // clicar fora solta a seleção
+                var it = page.selectedTask()
+                var at = it ? it.mapFromItem(null, x, y) : null
+                if (!it || !it.contains(Qt.point(at.x, at.y))) page.selectedId = ""
+            }
             if (!page.openBlockId && page.openLine < 0) return
             var q = scroller.mapFromItem(null, x, y)         // coordenadas da pauta que rola
             var top = page.firstLineY + page.openFirst * page.pitch
@@ -140,6 +195,9 @@ Item {
         target: page.Window.window
         function onActiveFocusItemChanged() {
             page.revealFocus()
+            if (page.selectedId)                              // um campo da pauta em edição
+                for (var g = page.Window.window.activeFocusItem; g; g = g.parent)
+                    if (g.lineInHour !== undefined || g.block !== undefined) { page.selectedId = ""; break }
             if (!page.openBlockId && page.openLine < 0) return
             for (var f = page.Window.window.activeFocusItem; f; f = f.parent) {
                 if (f.lineInHour !== undefined && f.index !== undefined) {     // uma TaskLine
@@ -350,6 +408,7 @@ Item {
                 // Eventos longos, pelo minuto exato: 07:15 começa no meio da linha das 07:00.
                 // Lado a lado só quando os horários se cruzam: colunas iguais, até 4.
                 Repeater {
+                    id: blockRep
                     model: agenda.blocks
                     delegate: BlockCard {
                         required property var modelData

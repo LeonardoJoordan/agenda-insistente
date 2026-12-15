@@ -37,7 +37,7 @@ telemetria nem publicidade. Detalhes na **[Política de privacidade](PRIVACIDADE
 
 ## Versão, código e licença
 
-Versão 1.1.0, para Linux (X11) e Windows 11.
+Versão 1.2.0 para Linux (X11). No Windows 11, por enquanto, a 1.1.0: o instalador da 1.2.0 ainda vai sair.
 
 Software livre sob a GNU GPL v3. Código-fonte, relato de problemas e contato:
 <https://github.com/LeonardoJoordan/agenda-insistente>.

@@ -58,6 +58,8 @@ class Theme:
             "calendar": dict(self.data.get("calendar", {})),
             "repeat": dict(self.data.get("repeat", {})),
             "scope": dict(self.data.get("scope", {})),
+            "select": dict(self.data.get("select", {})),
+            "drag": dict(self.data.get("drag", {})),
             "google": dict(self.data.get("google", {})),
             "sticker": dict(self.data.get("sticker", {})),
             "folder": dict(self.data.get("folder", {})),

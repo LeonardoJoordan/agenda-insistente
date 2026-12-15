@@ -6,7 +6,7 @@ calendário do mês e o bilhete das próximas tarefas, sem janela nem barra de t
 
 ![Agenda Insistente](docs/captura.png)
 
-**Versão 1.1.0.** Funciona no Linux (X11; testada no Linux Mint 22.3 com Cinnamon) e no
+**Versão 1.2.0.** Funciona no Linux (X11; testada no Linux Mint 22.3 com Cinnamon) e no
 Windows 11. Wayland não foi testado.
 
 - Tarefas por horário, em linhas de meia hora; eventos longos viram blocos que se arrastam e
@@ -75,7 +75,7 @@ As antigas ficam como cópia de segurança.
   atual, com o que ainda vem embaixo.
 - **Fechar / minimizar:** × e – no canto superior direito da agenda (Ctrl+Q também fecha).
 - **Menu:** clique com o botão direito no papel, ou no ícone da bandeja.
-- **Escrever:** clique numa linha de hora e digite. Enter ou sair do campo grava; Esc desfaz.
+- **Escrever:** clique numa linha vazia e digite. Enter ou sair do campo grava; Esc desfaz.
   ↑/↓ andam entre as linhas. Apagar o texto remove a tarefa.
 - **Dicas:** pare o mouse sobre um ícone (caixa, ✱, ↻, borracha, horário, engrenagem…) e
   uma tirinha de papel explica o que ele faz.
@@ -83,6 +83,15 @@ As antigas ficam como cópia de segurança.
   no canto de cima), ou tecle Ctrl+Delete na tarefa em edição. Um papelzinho pergunta
   "Apagar esta tarefa?" com o "não" já marcado (Enter sozinho não apaga). Numa tarefa que
   repete, as respostas são "só este dia / este e os próximos / não".
+- **Mudar uma tarefa de horário ou de dia:** segure o botão do mouse em cima do texto da
+  tarefa e arraste. Dentro da folha, ela muda de horário (a tarefa de uma linha anda de
+  linha em linha; o bloco, de 5 em 5 minutos). Solta num dia do **calendário**, ela sai do
+  dia atual e vai para aquele, no mesmo horário. Parar em cima da seta do mês vira o mês.
+  Esc desiste. Dias que já passaram não aceitam a tarefa. Numa tarefa que repete, mudar de
+  dia vale só para aquela vez. Um clique sem arrastar só seleciona.
+- **Selecionar e editar:** um clique seleciona a tarefa (cantinhos azuis em volta, ícones à
+  vista); dois cliques editam o texto. Com ela selecionada: Enter ou F2 edita, Delete apaga
+  (com a pergunta), Ctrl+D conclui, Ctrl+I destaca e Esc solta.
 - **Eventos longos com o mouse:** passe o mouse numa tarefa e puxe a alça "=" (à esquerda
   da ✱) para baixo (estende o fim) ou para cima (estende o início): a tarefa vira um bloco.
   No bloco, a borda de cima muda o início e a de baixo muda o fim; arraste pelo corpo (ou
@@ -341,8 +350,7 @@ Princípios aplicados:
   O ✱ vem de uma fonte do sistema.
 - O grão do papel é procedural e provisório.
 - Mais de 4 coisas no mesmo horário: as excedentes só aparecem como "+N".
-- Não dá para arrastar uma tarefa de linha para outra hora (só esticá-la), nem criar um
-  bloco arrastando numa área vazia.
+- Não dá para criar um bloco arrastando numa área vazia.
 - Ainda não há: notificações, tarefas sem horário, desfazer.
 - Repetição: sem "2ª segunda do mês" nem "último dia útil". Uma tarefa diária põe ponto em
   todos os dias do calendário.

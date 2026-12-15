@@ -13,6 +13,28 @@ Item {
     readonly property real cellW: gridW / 7
     readonly property real cellH: gridH / agenda.calendarRows
 
+    // ---- alvo de uma tarefa arrastada (TaskDrag): o dia ou a seta sob o ponto
+    function dayAt(item, x, y) {
+        var p = note.mapFromItem(item, x, y)
+        var c = Math.floor((p.x - gridX) / cellW), r = Math.floor((p.y - gridY) / cellH)
+        if (c < 0 || c > 6 || r < 0 || r >= agenda.calendarRows) return null
+        var cell = agenda.calendarCells[r * 7 + c]
+        if (!cell || cell.day <= 0) return null
+        return { iso: cell.iso, same: cell.selected,
+                 past: !cell.selected && cell.iso < Qt.formatDate(new Date(), "yyyy-MM-dd") }
+    }
+    function arrowAt(item, x, y) {
+        for (const a of [prevArrow, nextArrow]) {
+            var p = a.mapFromItem(item, x, y)
+            if (p.x > -10 && p.x < a.width + 10 && p.y > -10 && p.y < a.height + 10) return a.direction
+        }
+        return 0
+    }
+    // depois de soltar, o dia fica marcado um instante: foi para lá
+    property string flashIso: ""
+    function flash(iso) { flashIso = iso; flashTimer.restart() }
+    Timer { id: flashTimer; interval: theme.drag.flashMs; onTriggered: note.flashIso = "" }
+
     PaperSheet {
         x: -28; y: -28
         width: note.width + 56; height: note.height + 56
@@ -32,7 +54,9 @@ Item {
     }
 
     InkArrow {
+        id: prevArrow
         direction: -1
+        scale: taskDrag.arrow === -1 ? 1.3 : 1
         x: 26; y: theme.layout.calendarArrowY; width: 24; height: 28
         seedKey: "cal.prev"
         TapHandler { onTapped: agenda.shiftMonth(-1) }
@@ -61,7 +85,9 @@ Item {
         color: theme.palette.inkMuted
     }
     InkArrow {
+        id: nextArrow
         direction: 1
+        scale: taskDrag.arrow === 1 ? 1.3 : 1
         x: note.width - 50; y: theme.layout.calendarArrowY; width: 24; height: 28
         seedKey: "cal.next"
         TapHandler { onTapped: agenda.shiftMonth(1) }
@@ -118,6 +144,14 @@ Item {
                 anchors.fill: parent
                 anchors.margins: 5
                 seedKey: "hl." + cell.modelData.iso
+            }
+            InkMarker {             // tarefa arrastada até aqui (e logo depois de soltar)
+                visible: cell.modelData.iso !== "" && (taskDrag.targetIso === cell.modelData.iso
+                                                       || note.flashIso === cell.modelData.iso)
+                anchors.fill: parent
+                anchors.margins: 2
+                customColor: prefs.markerColor
+                seedKey: "cal.drop." + cell.modelData.iso
             }
             HandCircle {
                 visible: cell.modelData.today

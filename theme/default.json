@@ -337,6 +337,26 @@
     "arrowH": 18,
     "dayW": 21
   },
+  "select": {
+    "corner": 8,
+    "stroke": 1.6,
+    "lineOut": 5,
+    "blockOut": 4
+  },
+  "drag": {
+    "dimOpacity": 0.3,
+    "slipMaxW": 240,
+    "slipH": 46,
+    "padX": 10,
+    "offsetX": 16,
+    "offsetY": 18,
+    "titleSize": 16,
+    "hintSize": 13,
+    "arrowDwellMs": 650,
+    "scrollEdge": 24,
+    "scrollMs": 120,
+    "flashMs": 1100
+  },
   "scope": {
     "padX": 16,
     "height": 70,

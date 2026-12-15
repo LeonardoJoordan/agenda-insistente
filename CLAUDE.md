@@ -75,6 +75,34 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
   devolve à linha. Gravação via `setItemTimes(id, início,
   fim)` em minutos da página, sempre com `Qt.callLater` (gravar recria os delegados dos blocos).
   Testado com mouse simulado em tela virtual; **falta testar com mouse de verdade**.
+- **Arrastar para outro horário ou outro dia (2026-12-15, pedido do usuário).** `TaskDrag.qml`,
+  um só na janela (tokens `drag`): `LineEntry` e `BlockCard` são as "fontes" (`dragInfo`,
+  `dragUpdate`, `dragCommit`, `dragEnd`…) e as MouseAreas chamam `press/move/release`
+  (release devolve false = foi clique). **Fora da edição o mouse no texto arrasta** (linha:
+  `bodyArea`, `timeArea`; bloco: `moveArea`, `titleArea`); em edição, o mouse seleciona
+  texto. Na folha: a tarefa de linha anda de **linha em
+  linha, guardando os minutos** (07:15 → 07:45; o ajuste fino é o clique no horário), com uma
+  tirinha de papel no lugar de destino; o bloco anda ele mesmo, de 5 em 5 min. Passou da
+  borda direita da folha: só a tirinha viaja (a pauta recorta), e a máscara vira a janela
+  inteira durante o gesto. Solta num dia do calendário = `agenda.moveToDay` (move, não
+  copia; mesmo horário; a página não muda de dia; o dia fica marcado por `flashMs`). Parado
+  na seta, vira o mês. **Dia que já passou é recusado** (viraria pendente na hora; mesma
+  regra do post-it das pendentes). Série: no horário pergunta o escopo; na data vale só
+  aquela vez, sem pergunta (a tirinha avisa). Horário `off`: só muda de data. Google: não
+  arrasta. Delegado recriado no meio do gesto (sincronização) desiste do arrasto
+  (`sourceGone`). Testes: `tests/test_drag.py` → `drag_check.py` (mouse simulado na janela
+  offscreen; `DRAG_SHOTS=<pasta>` grava fotos). **Falta testar com mouse de verdade**,
+  inclusive a troca da máscara no Windows.
+- **Um clique seleciona, dois editam (2026-12-15, pedido do usuário: abrir a edição num
+  clique só incomodava).** `DailyPage.selectedId` guarda só o id (gravar recria os delegados;
+  `onDayChanged` segue o id novo da série); `LineEntry`/`BlockCard` têm `selected` e
+  `act(what)` ("edit", "erase", "done", "important"), usado pelos atalhos da seleção (Enter/F2,
+  Delete, Ctrl+D, Ctrl+I, Esc) e pelos da edição. Visual: `InkCorners` (tokens `select`) e os
+  ícones à vista; na coluna estreita eles só entram depois do prazo do duplo clique
+  (`selectionSettled`), senão o 2º clique cairia num ícone. A seleção some ao clicar fora, ao
+  editar qualquer campo da pauta ou ao trocar de dia. A pergunta da série vem nos dois
+  cliques. **Continuam num clique só:** linha vazia (escrever), horário (ajuste), ícones e
+  eventos do Google (post-it de leitura).
 - **Colunas (2026-12-11, pedido do usuário; substituiu o "+N" escondido).** Tudo o que se
   cruza no horário (tarefas de linha, que contam como a meia hora inteira, e blocos) divide a
   largura em colunas iguais, **até 4** (`MAX_COLUMNS`). As tarefas de linha escolhem coluna
@@ -450,8 +478,8 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
   `google-desconectar` (só CLI: `Command.mcp=False`). Testes: `tests/test_rrule.py` (dias da
   agenda × expansor RRULE independente) e `tests/test_gtwoway.py` (dois computadores e um
   "celular" sobre `tests/fakegoogle.py`).
-- **Distribuição: 1.0.0-beta.1 (2026-12-12, pedido do usuário); versão atual 1.1.0
-  (2026-12-13).** Nome **Agenda
+- **Distribuição: 1.0.0-beta.1 (2026-12-12, pedido do usuário); versão atual 1.2.0
+  (2026-12-15; o instalador do Windows dela ainda falta compilar).** Nome **Agenda
   Insistente**, versão em `agenda/__init__.py` (`__version__`, também `--version` no app e
   na CLI e no `serverInfo` do MCP); git local desde então, repositório **privado**
   `LeonardoJoordan/agenda-insistente` até a validação no Windows; **GPL-3.0-only** no padrão
@@ -609,7 +637,7 @@ agenda/paperkit/ink.py      geometria à mão: seed_of, noise1/fbm1, wobble_line
                             rough_rect, sheet_outline, hand_ellipse
 agenda/paperkit/items.py    QQuickPaintedItem registrados como `import PaperKit`:
                             PaperSheet, SpiralBinding, Tape, RuledLines, RoughGrid, InkStrike,
-                            InkBox, InkStar, HandCircle, Highlight, Ribbon, InkGlyph, InkArrow,
+                            InkBox, InkStar, InkCorners (seleção), HandCircle, Highlight, Ribbon, InkGlyph, InkArrow,
                             StickyFlag (marcador das pendentes), Scribble (fim de semana e
                             feriado), StickyNote (post-it de dia inteiro); MarkerScrub (duas passadas de marca-texto);
                             InkGlyph "repeat" = ↻; FolderTabs (abas das preferências)
@@ -624,6 +652,7 @@ qml/PendingNote.qml (pendentes de dias anteriores: concluir, excluir, reagendar,
 qml/TimeRange.qml ("início – fim" ajustável), TimeEditor.qml (ajuste no lugar, ao clicar no horário),
 qml/EraseAsk.qml ("Apagar esta tarefa?", aberto pela borracha),
 qml/NudgeNote.qml (cutucada "Psiu!"), NeverAsk.qml ("Quer mesmo que eu pare de te lembrar?" / desinstalar),
+qml/TaskDrag.qml (arrastar tarefa: outro horário na folha, outro dia no calendário),
 qml/PostItJitter.qml (lugar e ângulo sorteados a cada abertura de um post-it),
 qml/HoverTip.qml (dica ao parar o mouse; uma por janela), TipHover.qml (liga um ícone à dica),
 qml/PageHeader.qml, SettingsHeader.qml, SettingsSection.qml (cabeçalhos, desenho do usuário),
