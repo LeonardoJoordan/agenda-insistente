@@ -4,7 +4,7 @@ import PaperKit
 // Bilhete das próximas tarefas importantes. O canto dobrado redimensiona o app.
 Item {
     id: note
-    property real veil: 0          // 0–1: véu branco por cima (post-it da lupa aberto)
+    property real veil: 0          // 0–1: véu branco por cima (post-it aberto)
     readonly property var maskMargins: ({ l: 16, t: 26, r: 22, b: 24 })
     readonly property real listY: 126
     // a mesma altura de linha da agenda (Main.qml liga à pauta da folha): mudou a faixa
@@ -211,7 +211,7 @@ Item {
         anchors.baseline: parent.top
         anchors.baselineOffset: note.listY - 5
         text: note.showAll ? "Nenhuma tarefa nos próximos dias"
-                           : "Nenhuma tarefa importante próxima — marque uma com ✱"
+                           : "Nenhuma tarefa importante próxima — destaque uma na ficha"
         font.family: theme.fonts.body
         font.pixelSize: theme.layout.hintSize
         color: theme.palette.accent

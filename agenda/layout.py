@@ -5,16 +5,16 @@ das 06:00 à 01:00 do dia seguinte). "Minuto da página" (pm) = minutos desde as
 00:00; como fim, "00:00" vale 24:00 (1440). Uma tarefa não passa da meia-noite.
 
 O que aparece é uma faixa do dia (preferência "horário do dia"; padrão 06:00–24:00),
-com 2 linhas por hora (meia hora cada) ou 1 (uma hora), conforme o espaço:
-- Até uma linha de duração: tarefa de linha, na linha do início, com o horário na
+com 1 a 4 linhas por hora (preferência; padrão 2, meia hora cada):
+- Até meia hora (ou até uma linha, se ela for maior): tarefa de linha, na linha do início, com o horário na
   frente do texto ("07:00 Café", "07:15 Remédio"); clicar nele abre o ajuste.
-- Mais que uma linha: bloco, posicionado pelo minuto exato. 07:15–08:45 começa no
+- Mais que isso: bloco, posicionado pelo minuto exato. 07:15–08:45 começa no
   meio da 1ª linha das 7h e termina no meio da 2ª linha das 8h.
 - Fora da faixa: antes, na 1ª linha; depois, na última; o que atravessa a borda é
   cortado. Nos três casos o horário real aparece marcado (off).
 - Divisão lado a lado só com sobreposição real de horário. A tarefa de linha
   conta como ocupando a linha inteira. Até 4 colunas iguais; texto que não cabe
-  ganha "…" e a lupa. Só além de 4 aparece "+N".
+  termina em "…". Só além de 4 aparece "+N".
 """
 from __future__ import annotations
 
@@ -62,24 +62,31 @@ def span(start_time: str | None, end_time: str | None) -> tuple[int, int] | None
     return s, min(e, PAGE_MINUTES)
 
 
+def line_limit(mpl: int) -> int:
+    """Até esta duração (min) é tarefa de linha; mais que isso, bloco. Com 3 ou 4 linhas por
+    hora a linha é menor que a meia hora de uma tarefa sem fim: ela continua sendo de linha
+    (ocupa só a linha do início), senão toda tarefa viraria bloco."""
+    return max(mpl, MIN_PER_LINE)
+
+
 def is_block(start_time: str | None, end_time: str | None, mpl: int = MIN_PER_LINE) -> bool:
     sp = span(start_time, end_time)
-    return sp is not None and sp[1] - sp[0] > mpl
+    return sp is not None and sp[1] - sp[0] > line_limit(mpl)
 
 
 def time_range_label(start_time: str, end_time: str | None, mpl: int = MIN_PER_LINE) -> str:
     """'13:00–14:30' para blocos; só o início para o resto."""
     sp = span(start_time, end_time)
-    if sp and sp[1] - sp[0] > mpl:
+    if sp and sp[1] - sp[0] > line_limit(mpl):
         return f"{clock(sp[0])}–{clock(sp[1])}"
     return start_time or ""
 
 
 def lines_per_hour(choice: int = 0) -> int:
-    """1 se o usuário escolheu 1 linha por hora; senão 2 (uma a cada meia hora).
+    """De 1 a 4 (uma linha a cada 60, 30, 20 ou 15 min); qualquer outra coisa vale 2.
     Desde a 1.1.0 a altura da linha vem do tamanho da letra e a pauta rola quando não
     cabe na folha: o antigo "automático" (1 por hora em tela pequena) virou 2."""
-    return 1 if choice == 1 else 2
+    return choice if choice in (1, 2, 3, 4) else 2
 
 
 def _overlaps(a: tuple[int, int], b: tuple[int, int]) -> bool:
@@ -116,6 +123,7 @@ def layout_day(items: list[dict], split=(), open_line: int = -1,
     """
     v0, v1 = view
     count = max(1, (v1 - v0) // mpl)
+    limit = line_limit(mpl)
 
     def line_span(i: int) -> tuple[int, int]:
         return v0 + i * mpl, v0 + (i + 1) * mpl
@@ -129,10 +137,10 @@ def layout_day(items: list[dict], split=(), open_line: int = -1,
     timed = [it for it in items if span(it.get("start_time"), it.get("end_time"))]
     for it in sorted(timed, key=order):
         s, e = span(it["start_time"], it.get("end_time"))
-        label = f"{clock(s)}–{clock(e)}" if e - s > mpl else clock(s)
+        label = f"{clock(s)}–{clock(e)}" if e - s > limit else clock(s)
         cs, ce = max(s, v0), min(e, v1)
         off = s < v0 or e > v1
-        if ce - cs > mpl:
+        if ce - cs > limit:
             blocks.append({"item": it, "start": cs, "end": ce, "timeLabel": label, "off": off,
                            "column": 0, "ncols": 1, "extra": 0, "hidden": False})
             continue

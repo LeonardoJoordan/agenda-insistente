@@ -11,18 +11,15 @@ Item {
     property string seedKey: ""
     property string timeLabel: ""    // horário na frente do texto ("07:00", "07:15"); clicável
     property int extra: 0            // outras tarefas que começam na mesma linha
-    property bool stretchable: false // mostra a alça de esticar (vira bloco)
-    // coluna estreita: a estrela só aparece na edição, na seleção ou se importante (não ao passar
-    // o mouse) e só então toma espaço; assim o texto não encolhe sob o mouse e a
-    // lupa não foge do cursor. A alça continua igual (espaço sempre reservado).
-    property bool compactTools: false
+    property bool stretchable: false // puxar pela borda de cima ou de baixo estica (vira bloco)
+    // Linhas limpas (2026-12-16, pedido do usuário): apagar, repetir e o resto ficam na
+    // ficha (TaskCard). Na linha sobram a caixa, o horário e o texto; o ↻ é só sinal e a
+    // importante se vê pelo marca-texto.
     property bool selfSync: true     // depois de gravar, volta ao texto do modelo (false: quem grava cuida)
     property real baselineInset: theme.layout.baselineInset   // do texto até a linha da pauta
     property real fontSize: theme.layout.bodySize
     property real boxSize: theme.layout.boxSize
-    property real starSize: theme.layout.starSize
     property string itemId: ""       // vazio: o campo de tarefa nova
-    property bool repeatable: false  // mostra o ↻ (abre o post-it "Repetir")
     // Tarefa que repete: antes de editar, a pergunta "só este dia / este e os
     // próximos" (ScopeAsk, em Main.qml). A resposta vale até sair da edição.
     property bool recurring: false
@@ -30,19 +27,15 @@ Item {
     property string scope: ""        // "" = ainda não perguntou nesta edição
     readonly property real repeatSize: theme.layout.repeatSize
     // Evento do Google Agenda: só leitura (mão única). Ponto na cor da agenda no lugar
-    // da caixa; sem ✱, ↻ nem alça; clicar no texto ou no horário abre o post-it.
+    // da caixa; sem ↻ nem esticar; clicar no texto ou no horário abre a ficha.
     property bool locked: false
     property string dotColor: ""
     property bool timeOff: false     // horário fora do lugar (fora da faixa do dia, na 1ª ou última linha): marca-texto vermelho
 
-    // Um clique seleciona (agendaPage.selectedId: os ícones ficam à vista e o teclado age
-    // sobre a tarefa); dois cliques, ou Enter, editam. (2026-12-15, pedido do usuário: um
+    // Um clique seleciona (agendaPage.selectedId: a ficha abre e o teclado age sobre a
+    // tarefa); dois cliques, ou Enter, editam. (2026-12-15, pedido do usuário: um
     // clique só já abria a edição.) O campo de tarefa nova continua num clique só.
     property bool selected: false
-    // na coluna estreita os ícones tomam espaço do texto: só entram depois do prazo do
-    // duplo clique, senão o 2º clique cairia num deles
-    readonly property bool toolsOn: input.activeFocus
-                                    || (selected && (!compactTools || agendaPage.selectionSettled))
     signal selectRequested()
 
     // Arrastar a tarefa (TaskDrag): fora da edição, apertar no texto ou no horário e puxar
@@ -52,22 +45,23 @@ Item {
     signal commit(string text, string scope)
     signal toggleDoneRequested()
     signal toggleImportantRequested(string scope)
-    signal repeatRequested()
     signal moveFocus(int delta)
-    // alça de esticar: dy em unidades lógicas desde o clique (a linha não se move)
+    // esticar pela borda (edge: -1 = a de cima, o início; 1 = a de baixo, o fim): dy em
+    // unidades lógicas desde o clique (a linha não se move)
     signal stretchStarted()
-    signal stretchMoved(real dy)
+    signal stretchMoved(int edge, real dy)
     signal stretchEnded()
-    // lupa depois do "…": mostrar o texto inteiro num post-it
-    signal zoomRequested()
     // clicou no horário: abrir o ajuste de horário em cima dele
     signal timeClicked(var anchor, string scope)
 
     readonly property bool hasText: input.text.length > 0
     readonly property bool editing: input.activeFocus
-    // texto que não cabe: fora da edição termina em "…" seguido da lupa
+    // texto que não cabe: fora da edição termina em "…"
     readonly property bool truncated: hasText && !input.activeFocus && input.contentWidth > input.width
-    readonly property real textW: truncated ? shownText.contentWidth
+    // links do texto: fora da edição aparecem sublinhados, e um clique abre o navegador
+    readonly property var links: input.activeFocus ? [] : agenda.links(input.text)
+    readonly property bool linked: links.length > 0
+    readonly property real textW: linked ? linkedText.textW : truncated ? shownText.contentWidth
                                             : Math.min(input.contentWidth, input.width)
 
     function focusEditor(scope) {
@@ -83,13 +77,10 @@ Item {
         scopeAsk.ask(anchor || input, then, cancel)
     }
     onEditingChanged: if (!editing) Qt.callLater(function() { if (!ed.editing) ed.scope = "" })
-    readonly property bool starRoom: !ed.locked && (!ed.compactTools || star.visible)
-    readonly property bool repeatRoom: ed.repeatable && !ed.locked && (!ed.compactTools || repeatTool.visible)
-    // borracha: só em tarefa gravada (o campo de tarefa nova não tem o que apagar)
-    readonly property bool eraseRoom: ed.itemId !== "" && !ed.locked && (!ed.compactTools || eraser.visible)
+    readonly property bool repeatRoom: ed.recurring && !ed.locked && ed.hasText
     function askErase() {
         ed.commitNow()
-        eraseAsk.ask(eraser.visible ? eraser : input, ed.itemId, ed.title, ed.recurring)
+        eraseAsk.ask(input, ed.itemId, ed.title, ed.recurring)
     }
     // dois cliques no texto (cursor em `at`) ou Enter na tarefa selecionada (cursor no fim)
     function startEdit(at) {
@@ -121,8 +112,6 @@ Item {
     function syncText() { if (input.text !== ed.title) input.text = ed.title }
     onTitleChanged: syncText()
     Component.onCompleted: syncText()
-
-    HoverHandler { id: hover }
 
     InkBox {
         id: box
@@ -193,13 +182,13 @@ Item {
             onContainsMouseChanged: containsMouse ? hoverTip.show(timeText, ed.locked ? "Ver detalhes" : "Mudar o horário")
                                                   : hoverTip.hide(timeText)
             preventStealing: true
-            cursorShape: pressed && taskDrag.dragging ? taskDrag.cursor : Qt.PointingHandCursor
-            onPressed: (mouse) => { if (ed.dragSource && !ed.locked) taskDrag.press(timeArea, mouse, ed.dragSource) }
-            onPositionChanged: (mouse) => { if (pressed && ed.dragSource && !ed.locked) taskDrag.move(timeArea, mouse) }
-            onCanceled: if (ed.dragSource && !ed.locked) taskDrag.cancel()
+            cursorShape: pull.cursor(timeArea, mouseX, mouseY, Qt.PointingHandCursor)
+            onPressed: (mouse) => { if (ed.dragSource && !ed.locked) pull.press(timeArea, mouse) }
+            onPositionChanged: (mouse) => { if (pressed && ed.dragSource && !ed.locked) pull.move(timeArea, mouse) }
+            onCanceled: if (ed.dragSource && !ed.locked) pull.cancel()
             onReleased: (mouse) => {
-                if (ed.locked) { if (containsMouse) ed.zoomRequested(); return }
-                if (ed.dragSource && taskDrag.release()) return
+                if (ed.locked) { if (containsMouse) ed.selectRequested(); return }
+                if (ed.dragSource && pull.release()) return
                 if (!containsMouse) return
                 ed.commitNow(); ed.needScope(timeText, function(s) { ed.timeClicked(timeText, s) })
             }
@@ -210,11 +199,9 @@ Item {
         id: input
         x: ed.boxSize + 7 + (timeText.visible ? timeText.implicitWidth + 5 : 0)
         width: parent.width - x
-               - (ed.starRoom ? ed.starSize + 8 : 4)
+               - 4
                - (ed.repeatRoom ? ed.repeatSize + 2 : 0)
-               - (ed.eraseRoom ? theme.erase.iconSize + theme.erase.iconGap : 0)
                - (extraText.visible ? extraText.implicitWidth + 4 : 0)
-               - (ed.stretchable && !ed.locked ? theme.layout.gripSize + 3 : 0)
         anchors.baseline: parent.bottom
         anchors.baselineOffset: -ed.baselineInset
         font.family: theme.fonts.body
@@ -224,10 +211,10 @@ Item {
         selectedTextColor: theme.palette.ink
         selectByMouse: true
         clip: true
-        opacity: ed.truncated ? 0 : 1      // o texto cortado aparece em shownText
+        opacity: ed.truncated || ed.linked ? 0 : 1      // o texto cortado aparece em shownText
         // fora da edição mostra o começo do texto (sem rolar até o cursor)
         autoScroll: activeFocus
-        maximumLength: 120
+        maximumLength: agenda.maxTitle
         // tarefa que repete: só escreve depois da pergunta (chegar pelo ↑/↓ não edita)
         readOnly: ed.locked || (ed.recurring && ed.scope === "")
         onEditingFinished: ed.commitNow()
@@ -255,7 +242,55 @@ Item {
             })
         }
     }
-    // Fora da edição, o texto (e o papel vazio até os ícones) arrasta a tarefa; um clique
+    // Puxar a tarefa pelo texto ou pelo horário. Pelo meio, ela anda inteira (TaskDrag). Perto
+    // da borda de cima ou de baixo (theme.layout.lineEdge), puxar para cima ou para baixo a
+    // estica, e ela vira bloco (2026-12-16, pedido do usuário, no lugar da alça "="); puxar
+    // para o lado, mesmo pela borda, move (é assim que se vai ao calendário).
+    QtObject {
+        id: pull
+        property int edge: 0              // a borda onde se apertou: -1, 0, 1
+        property bool stretching: false
+        property point from
+        function edgeAt(y) {
+            if (!ed.stretchable || ed.locked || !ed.dragSource) return 0
+            return y < theme.layout.lineEdge ? -1 : y >= ed.height - theme.layout.lineEdge ? 1 : 0
+        }
+        function cursor(area, x, y, rest) {
+            if (stretching) return Qt.SizeVerCursor
+            if (area.pressed && taskDrag.dragging) return taskDrag.cursor
+            return area.containsMouse && edgeAt(area.y + y + (area.parent === ed ? 0 : area.parent.y))
+                   ? Qt.SizeVerCursor : rest
+        }
+        function press(area, mouse) {
+            stretching = false
+            from = area.mapToItem(ed, mouse.x, mouse.y)
+            edge = edgeAt(from.y)
+            taskDrag.press(area, mouse, ed.dragSource)
+        }
+        function move(area, mouse) {
+            var p = area.mapToItem(ed, mouse.x, mouse.y)
+            var dx = Math.abs(p.x - from.x), dy = p.y - from.y
+            if (!stretching && edge && !taskDrag.dragging) {
+                if (Math.abs(dy) >= theme.layout.edgeStart && Math.abs(dy) > dx) {
+                    taskDrag.cancel()          // deixa de ser um arrasto da tarefa inteira
+                    stretching = true
+                    ed.stretchStarted()
+                } else if (dx < Qt.styleHints.startDragDistance) return
+            }
+            if (stretching) ed.stretchMoved(edge, dy)
+            else taskDrag.move(area, mouse)
+        }
+        function cancel() { if (!release()) taskDrag.cancel() }
+        // true = foi arrasto ou esticada; false = foi um clique
+        function release() {
+            if (!stretching) return taskDrag.release()
+            stretching = false
+            ed.stretchEnded()
+            return true
+        }
+    }
+
+    // Fora da edição, o texto (e o papel vazio depois dele) arrasta a tarefa; um clique
     // seleciona e dois põem o cursor ali (tarefa que repete: a pergunta vem antes).
     // Em edição, o mouse volta a ser do campo (selecionar texto).
     MouseArea {
@@ -268,62 +303,57 @@ Item {
         hoverEnabled: true
         preventStealing: true
         property bool twice: false
-        cursorShape: pressed && taskDrag.dragging ? taskDrag.cursor : Qt.OpenHandCursor
-        onPressed: (mouse) => { twice = false; taskDrag.press(bodyArea, mouse, ed.dragSource) }
+        LinkSpot { id: bodyLink; area: bodyArea; label: linkedText }
+        cursorShape: pull.cursor(bodyArea, mouseX, mouseY, bodyLink.hot ? Qt.PointingHandCursor : Qt.OpenHandCursor)
+        onPressed: (mouse) => { twice = false; pull.press(bodyArea, mouse) }
         onDoubleClicked: twice = true          // age ao soltar: o 2º clique ainda pode arrastar
-        onPositionChanged: (mouse) => { if (pressed) taskDrag.move(bodyArea, mouse) }
-        onCanceled: taskDrag.cancel()
+        onPositionChanged: (mouse) => { if (pressed) pull.move(bodyArea, mouse) }
+        onCanceled: pull.cancel()
         onReleased: (mouse) => {
-            if (taskDrag.release()) return
+            if (pull.release()) return
+            if (!twice && bodyLink.open(mouse)) return
             if (twice) ed.startEdit(input.positionAt(mouse.x))
             else ed.selectRequested()
         }
     }
 
-    // Só leitura: clicar no texto abre o post-it com quando, de qual agenda e onde.
+    // Só leitura: clicar no texto abre a ficha, com quando, de qual agenda e onde.
     MouseArea {
         id: lockGuard
         objectName: "lockGuard"
         x: input.x; width: input.width; height: parent.height
         enabled: ed.locked && ed.hasText
         visible: enabled
+        hoverEnabled: true
+        LinkSpot { id: lockLink; area: lockGuard; label: linkedText }
         cursorShape: Qt.PointingHandCursor
-        onClicked: ed.zoomRequested()
+        onClicked: (mouse) => { if (!lockLink.open(mouse)) ed.selectRequested() }
     }
 
-    // Texto cortado: "…" no fim e a lupa logo depois; clicar na lupa abre o post-it.
+    // Texto cortado: "…" no fim (o texto inteiro está na ficha, TaskCard).
     Text {
         textFormat: Text.PlainText
         id: shownText
-        visible: ed.truncated
+        visible: ed.truncated && !ed.linked
         x: input.x
         anchors.baseline: input.baseline
-        width: input.width - loupe.width - 3
+        width: input.width
         text: input.text
         elide: Text.ElideRight
         font: input.font
         color: input.color
     }
-    InkGlyph {
-        id: loupe
-        objectName: "loupe"
-        glyph: "loupe"
-        visible: ed.truncated
-        width: theme.layout.loupeSize; height: theme.layout.loupeSize
-        x: shownText.x + shownText.contentWidth + 2
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: ed.baselineInset - 2
-        tone: loupeArea.containsMouse ? "ink" : "inkMuted"
-        seedKey: ed.seedKey + ".loupe"
-        TipHover { tip: "Ver o texto inteiro" }
-        MouseArea {
-            id: loupeArea
-            anchors.fill: parent
-            anchors.margins: -3
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: ed.zoomRequested()
-        }
+
+    LinkedText {
+        id: linkedText
+        visible: ed.linked
+        x: input.x
+        anchors.baseline: input.baseline
+        width: input.width
+        text: input.text
+        links: ed.links
+        font: input.font
+        color: input.color
     }
 
     InkStrike {
@@ -341,7 +371,7 @@ Item {
         textFormat: Text.PlainText
         id: extraText
         visible: ed.extra > 0 && ed.hasText
-        anchors.right: ed.stretchable ? grip.left : ed.repeatRoom ? repeatTool.left : star.left
+        anchors.right: ed.repeatRoom ? repeatTool.left : parent.right
         anchors.rightMargin: 3
         anchors.baseline: parent.bottom
         anchors.baselineOffset: -ed.baselineInset
@@ -351,111 +381,23 @@ Item {
         color: theme.palette.accent
     }
 
-    // Alça de esticar: puxar para baixo (fim) ou para cima (início) transforma a tarefa num bloco.
-    InkGlyph {
-        id: grip
-        glyph: "grip"
-        width: ed.stretchable && !ed.locked ? theme.layout.gripSize : 0
-        height: theme.layout.gripSize * 0.7
-        anchors.right: ed.repeatRoom ? repeatTool.left : ed.starRoom ? star.left : parent.right
-        anchors.rightMargin: ed.stretchable && !ed.locked ? 3 : 0
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: ed.baselineInset - 2
-        visible: ed.stretchable && !ed.locked && ed.hasText && (hover.hovered || ed.toolsOn || gripArea.pressed)
-        tone: gripArea.pressed ? "accent" : gripTip.hovered ? "ink" : "inkMuted"
-        seedKey: ed.seedKey + ".grip"
-        TipHover { id: gripTip; cursorShape: Qt.SizeVerCursor
-                   tip: gripArea.pressed ? "" : "Arraste para esticar: vira um bloco" }
-        MouseArea {
-            id: gripArea
-            objectName: "gripArea"
-            anchors.fill: parent
-            anchors.margins: -4
-            preventStealing: true
-            cursorShape: Qt.SizeVerCursor
-            property real pressY: 0
-            onPressed: (mouse) => { pressY = mouse.y; ed.commitNow(); ed.stretchStarted() }
-            onPositionChanged: (mouse) => ed.stretchMoved(mouse.y - pressY)
-            onReleased: ed.stretchEnded()
-            onCanceled: ed.stretchEnded()
-        }
-    }
-
-    // ↻: sempre à vista na tarefa que repete (como a ✱ na importante); nas outras,
-    // com o mouse em cima ou na edição. Abre o post-it "Repetir".
+    // ↻: só um sinal, na tarefa que repete (a regra se muda na ficha)
     InkGlyph {
         id: repeatTool
         objectName: "repeatTool"
         glyph: "repeat"
         width: ed.repeatRoom ? ed.repeatSize : 0
         height: ed.repeatSize
-        anchors.right: ed.starRoom ? star.left : parent.right
-        anchors.rightMargin: ed.repeatRoom ? 2 : 0
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Math.max(1, ed.baselineInset - 4)
-        visible: ed.repeatable && !ed.locked && ed.hasText
-                 && (ed.recurring || (hover.hovered && !ed.compactTools) || ed.toolsOn)
-        tone: ed.recurring || repeatArea.containsMouse ? "ink" : "inkMuted"
-        seedKey: ed.seedKey + ".repeat"
-        TipHover {
-            tip: ed.recurring ? "Tarefa recorrente: se repete em intervalos definidos"
-                                + (ed.repeatText ? " (" + ed.repeatText + ")" : "")
-                              : "Repetir esta tarefa"
-        }
-        MouseArea {
-            id: repeatArea
-            objectName: "repeatArea"
-            anchors.fill: parent
-            anchors.margins: -3
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: { ed.commitNow(); ed.repeatRequested() }
-        }
-    }
-
-    InkStar {
-        id: star
-        objectName: "star"
-        width: ed.starSize; height: ed.starSize
-        anchors.right: ed.eraseRoom ? eraser.left : parent.right
-        anchors.rightMargin: ed.eraseRoom ? theme.erase.iconGap : 0
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Math.max(1, ed.baselineInset - 4)
-        visible: !ed.locked && ed.hasText && (ed.important || (hover.hovered && !ed.compactTools) || ed.toolsOn)
-        active: ed.important
-        hot: starTip.hovered
-        seedKey: ed.seedKey + ".star"
-        TapHandler {
-            onTapped: { ed.commitNow(); ed.needScope(star, function(s) { ed.toggleImportantRequested(s) }) }
-        }
-        TipHover { id: starTip; tip: ed.important ? "Tirar o destaque" : "Destacar esta tarefa" }
-    }
-
-    // Borracha (2026-12-12, pedido do usuário): apagar a tarefa, com confirmação
-    // (EraseAsk). No fim da linha, um vão depois da ✱; aparece junto com a ✱ e o ↻
-    // (mouse em cima ou edição; na coluna estreita, só na edição). Também Ctrl+Delete.
-    InkGlyph {
-        id: eraser
-        objectName: "eraser"
-        glyph: "eraser"
-        width: ed.eraseRoom ? theme.erase.iconSize : 0
-        height: theme.erase.iconSize
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Math.max(1, ed.baselineInset - 4)
-        visible: ed.itemId !== "" && !ed.locked && ed.hasText
-                 && ((hover.hovered && !ed.compactTools) || ed.toolsOn)
-        tone: eraseArea.containsMouse ? "accent" : "inkFaint"
-        seedKey: ed.seedKey + ".eraser"
-        TipHover { tip: "Apagar esta tarefa" }
-        MouseArea {
-            id: eraseArea
-            objectName: "eraseArea"
-            anchors.fill: parent
-            anchors.margins: -3
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: ed.askErase()
+        visible: ed.repeatRoom
+        tone: "inkMuted"
+        seedKey: ed.seedKey + ".repeat"
+        TipHover {
+            cursorShape: Qt.ArrowCursor
+            tip: "Tarefa recorrente: se repete em intervalos definidos"
+                 + (ed.repeatText ? " (" + ed.repeatText + ")" : "")
         }
     }
 }

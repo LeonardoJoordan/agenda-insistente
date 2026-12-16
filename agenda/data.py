@@ -166,6 +166,21 @@ MIGRATIONS: list[tuple[int, str]] = [
     # antes das 06:00 (só 00:xx existia) era o fim da página da véspera: o dia real é o
     # seguinte. Função em Python, abaixo (_m9_calendar_day).
     (9, "_m9_calendar_day"),
+    # Local e detalhes da tarefa (2026-12-16, pedido do usuário: a ficha da tarefa). No
+    # Google são location e description. NULL = nunca lido nem escrito aqui ('' = vazio):
+    # um NULL não é enviado, senão apagaria o que alguém escreveu no celular antes desta
+    # versão. Pelo mesmo motivo a próxima sincronização lê tudo de novo (sem syncToken e
+    # sem os etags, que fariam o evento ser pulado como eco).
+    (10, """
+    ALTER TABLE items ADD COLUMN location TEXT;
+    ALTER TABLE items ADD COLUMN details TEXT;
+    ALTER TABLE series ADD COLUMN location TEXT;
+    ALTER TABLE series ADD COLUMN details TEXT;
+    ALTER TABLE gcal_events ADD COLUMN details TEXT;
+    UPDATE items SET g_etag = NULL WHERE g_id IS NOT NULL;
+    UPDATE series SET g_etag = NULL WHERE g_id IS NOT NULL;
+    DELETE FROM gsync_meta WHERE key = 'sync_token';
+    """),
 ]
 
 ORDER_IN_DAY = "start_time IS NOT NULL, start_time, position, created_at"
@@ -251,7 +266,8 @@ class Repository:
     def create(self, kind: str, day: str, start_time: str | None, title: str,
                important: bool = False, done: bool = False, position: int = 0,
                end_time: str | None = None, series_id: str | None = None,
-               series_date: str | None = None, created_at: str | None = None) -> str:
+               series_date: str | None = None, created_at: str | None = None,
+               location: str | None = None, details: str | None = None) -> str:
         """created_at: um dia da série que vira item herda a data de criação da série
         (a ordem das colunas na página não muda ao concluir ou editar)."""
         item_id = str(uuid.uuid4())
@@ -259,14 +275,15 @@ class Repository:
         with self.cx:
             self.cx.execute(
                 "INSERT INTO items (id, kind, date, start_time, end_time, position, title, important,"
-                " done, completed_at, created_at, updated_at, series_id, series_date)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                " done, completed_at, created_at, updated_at, series_id, series_date, location, details)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (item_id, kind, day, start_time, end_time, position, title, int(important), int(done),
-                 now if done else None, created_at or now, now, series_id, series_date))
+                 now if done else None, created_at or now, now, series_id, series_date,
+                 location, details))
         return item_id
 
     _UPDATABLE = {"title", "important", "done", "completed_at", "date", "start_time", "end_time",
-                  "position", "series_id", "series_date"}
+                  "position", "series_id", "series_date", "location", "details"}
 
     def update(self, item_id: str, **fields) -> None:
         cols = [k for k in fields if k in self._UPDATABLE]
@@ -340,7 +357,8 @@ class Repository:
 
     # ---- séries (repetição) -------------------------------------------
     _SERIES_COLS = ("title", "start_time", "end_time", "important", "freq", "interval",
-                    "weekdays", "month_day", "start_date", "until_date", "count", "dates")
+                    "weekdays", "month_day", "start_date", "until_date", "count", "dates",
+                    "location", "details")
 
     def create_series(self, **fields) -> str:
         sid = str(uuid.uuid4())
@@ -439,11 +457,11 @@ class Repository:
             for e in events:
                 self.cx.execute(
                     "INSERT OR REPLACE INTO gcal_events (uid, calendar_id, event_id, summary, all_day,"
-                    " start, end, location, html_link, recurring_id, updated, holiday)"
-                    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    " start, end, location, html_link, recurring_id, updated, holiday, details)"
+                    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (e["uid"], cal_id, e["event_id"], e["summary"], int(e["all_day"]), e["start"],
                      e["end"], e.get("location"), e.get("html_link"), e.get("recurring_id"), e.get("updated"),
-                     e.get("holiday", 0)))
+                     e.get("holiday", 0), e.get("details")))
             self.cx.execute("UPDATE gcal_calendars SET synced_at = ?, last_error = NULL WHERE id = ?",
                             (synced_at, cal_id))
 
@@ -495,7 +513,8 @@ class Repository:
     # Estes métodos gravam o que veio do Google (ou marcam o que já foi enviado)
     # SEM subir g_rev: assim a gravação não volta para o Google como mudança local.
     _G_ITEM_COLS = ("kind", "date", "start_time", "end_time", "position", "title", "important",
-                    "done", "completed_at", "series_id", "series_date", "deleted_at")
+                    "done", "completed_at", "series_id", "series_date", "deleted_at",
+                    "location", "details")
 
     def g_meta(self, key: str) -> str | None:
         row = self.cx.execute("SELECT value FROM gsync_meta WHERE key = ?", (key,)).fetchone()
@@ -537,6 +556,14 @@ class Repository:
         with self.cx:
             self.cx.execute(f"UPDATE series SET g_pushed = MAX(g_pushed, ?){sets} WHERE id = ?",
                             [rev] + [links[c] for c in cols] + [sid])
+
+    def g_learn(self, table: str, row_id: str, ev: dict) -> None:
+        """Local e detalhes que o evento já tinha no Google e nunca foram lidos aqui (NULL)."""
+        assert table in ("items", "series")
+        with self.cx:
+            self.cx.execute(f"UPDATE {table} SET location = COALESCE(location, ?),"
+                            f" details = COALESCE(details, ?) WHERE id = ?",
+                            (ev.get("location") or "", ev.get("description") or "", row_id))
 
     def g_mark_all_clean(self, where_items: str, where_series: str | None = None) -> None:
         """Marca como "o Google já tem" (ou "fica só aqui") o que casar com o filtro."""
@@ -656,6 +683,13 @@ class Repository:
         return {r["date"]: (r["n"] > 0, bool(r["imp"])) for r in rows}
 
 
+DEMO_INFO = {                     # local e detalhes (a ficha da tarefa)
+    "Alinhamento com cliente": ("Sala 3, 2º andar", "Levar a proposta impressa.\n\nPerguntar:\n"
+                                "- prazo da segunda entrega\n- quem aprova o orçamento"),
+    "Academia / exercício": ("Academia da praça", "Treino B. Levar a toalha!"),
+}
+
+
 def seed_demo(repo: Repository, today: date) -> None:
     """Dados de exemplo parecidos com o rascunho, relativos a hoje."""
     if not repo.is_empty():
@@ -682,8 +716,9 @@ def seed_demo(repo: Repository, today: date) -> None:
         ("22:30", None, "Rotina da noite", False, False),
         ("23:30", None, "Dormir", False, False),
     ]:
+        place, details = DEMO_INFO.get(title, (None, None))
         repo.create("task", d, start, title, important=imp, done=done,
-                    position=int(start[3:5]) // 30, end_time=end)
+                    position=int(start[3:5]) // 30, end_time=end, location=place, details=details)
     for days, hh, end, title, imp in [
         (1, "09:00", None, "Prazo final do relatório trimestral", True),
         (1, "18:00", None, "Comprar pão", False),

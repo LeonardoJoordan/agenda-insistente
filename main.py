@@ -48,9 +48,10 @@ def parse_args():
                              "google"],
                     help="abrir nas preferências, numa aba (main = a 1ª; google = sincronização; "
                          "apps = lista de programas)")
-    ap.add_argument("--note", choices=["cutucada", "nunca", "desligar"],
+    ap.add_argument("--note", choices=["cutucada", "nunca", "desligar", "ficha", "menu"],
                     help="só com --snapshot: abrir a cutucada ou o post-it de \"nunca aparecer\" "
                          "(nunca = escolheu \"nunca\"; desligar = desmarcou os lembretes)")
+    ap.add_argument("--clock", metavar="HH:MM", help="só com --snapshot: fingir que são estas horas")
     return ap.parse_args()
 
 
@@ -208,6 +209,13 @@ def main() -> int:
         return 1
     win = engine.rootObjects()[0]
     shell.attach(win)
+    if args.snapshot and args.clock:
+        from PySide6.QtCore import QMetaObject, QObject
+        h, m = args.clock.split(":")
+        page = win.findChild(QObject, "agendaPage")
+        page.setProperty("fakeMinute", int(h) * 60 + int(m))
+        for fn in ("tickNow", "scrollToNow"):
+            QMetaObject.invokeMethod(page, fn)
     if args.settings:
         from PySide6.QtCore import QObject
         win.findChild(QObject, "agendaPage").setProperty("settingsOpen", True)
@@ -225,6 +233,17 @@ def main() -> int:
             if args.note == "cutucada":
                 QMetaObject.invokeMethod(win.findChild(QObject, "nudge"), "open",
                                          Q_ARG("QVariant", reminders._nudges.pick(0)))
+            elif args.note in ("ficha", "menu"):       # da 1ª tarefa do dia com detalhes (ou da 1ª)
+                page = win.findChild(QObject, "agendaPage")
+                items_ = controller._svc.page(controller.selectedDate)[0]
+                it = next((i for i in items_ if i.get("details")), items_[0] if items_ else None)
+                if it is None:
+                    return
+                QMetaObject.invokeMethod(page, "selectTask", Q_ARG("QVariant", it["id"]))
+                if args.note == "menu":
+                    QMetaObject.invokeMethod(win.findChild(QObject, "taskMenu"), "open",
+                                             Q_ARG("QVariant", it["id"]), Q_ARG("QVariant", page),
+                                             Q_ARG("QVariant", 320.0), Q_ARG("QVariant", 330.0))
             else:
                 QMetaObject.invokeMethod(win.findChild(QObject, "neverAsk"), "ask",
                                          Q_ARG("QVariant", args.note == "nunca"))

@@ -29,9 +29,7 @@ Item {
 
     signal moveFocus(int delta, int col)
     signal addRequested()            // "+": mais uma tarefa neste horário
-    signal zoomRequested(string itemId)
     signal timeEditRequested(string itemId, var anchor, string scope)
-    signal repeatRequested(string itemId)
 
     function focusBlank() { if (blank.visible) blank.focusEditor() }
     function entryFor(id) {
@@ -113,7 +111,6 @@ Item {
         width: line.colW - theme.layout.blockPad
         height: line.height
         seedKey: "slot." + agenda.selectedDate + "." + line.index
-        compactTools: line.ncols > 1
         onCommit: (t) => {
             var col = line.freeCol, editing = blank.editing
             agenda.setSlotTitle(line.index, t)
@@ -133,7 +130,6 @@ Item {
             required property var modelData
             entry: modelData
             lineIndex: line.index
-            compact: line.ncols > 1
             pxPerMin: line.pxPerMin
             x: line.colX(modelData.col) + theme.layout.blockPad
             width: line.colW - theme.layout.blockPad
@@ -157,9 +153,7 @@ Item {
                 line.apply(id, function() { ag.setItemTimes(id, s, e, sc) }, false)
             }
             onMoveFocus: (d) => line.moveFocus(d, modelData.col)
-            onZoomRequested: (id) => line.zoomRequested(id)
             onTimeEditRequested: (id, anchor, sc) => line.timeEditRequested(id, anchor, sc)
-            onRepeatRequested: (id) => line.repeatRequested(id)
         }
     }
 }

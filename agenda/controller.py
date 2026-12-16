@@ -12,14 +12,16 @@ import calendar
 from datetime import date, datetime, timedelta
 
 from PySide6.QtCore import (QAbstractListModel, QModelIndex, QObject, Property, Qt,
-                            QTimer, Signal, Slot)
+                            QTimer, QUrl, Signal, Slot)
+from PySide6.QtGui import QDesktopServices
 
 from .data import Repository
 from .layout import (DEFAULT_VIEW, MAX_COLUMNS, MIN_PER_LINE, PAGE_MINUTES, clock, layout_day,
-                     lines_per_hour, page_minute, span, time_range_label)
+                     line_limit, lines_per_hour, page_minute, span, time_range_label)
+from .links import find_links, safe_url
 from .prefs import Preferences, day_view
 from .quotes import DailyQuotes
-from .service import AgendaError, AgendaService
+from .service import MAX_TITLE, AgendaError, AgendaService, plain_details
 
 WEEKDAYS = ["SEGUNDA-FEIRA", "TERÇA-FEIRA", "QUARTA-FEIRA", "QUINTA-FEIRA",
             "SEXTA-FEIRA", "SÁBADO", "DOMINGO"]
@@ -240,6 +242,8 @@ class AgendaController(QObject):
     # [{itemId, title, note, color, calendar}]: com eventos, as linhas e blocos usam 3/4
     allDay = Property("QVariantList", lambda self: self._all_day, notify=allDayChanged)
     minutesPerLine = Property(int, lambda self: 60 // self._lph, notify=viewChanged)
+    # até esta duração é tarefa de linha (só o início aparece); mais que isso, bloco
+    lineLimit = Property(int, lambda self: line_limit(60 // self._lph), notify=viewChanged)
     snapMinutes = Property(int, lambda self: SNAP_MINUTES, constant=True)
     pageMinutes = Property(int, lambda self: PAGE_MINUTES, constant=True)     # 24:00
     linesPerHour = Property(int, _lines_per_hour, notify=viewChanged)
@@ -334,8 +338,8 @@ class AgendaController(QObject):
 
     @Slot(str, result="QVariantMap")
     def itemInfo(self, item_id: str) -> dict:
-        """O que o post-it da lupa mostra: título, importante e o intervalo em minutos
-        da página (tarefa curta sem fim: meia hora)."""
+        """O que a ficha da tarefa mostra (TaskCard.qml): título, marcas, local, detalhes e o
+        intervalo em minutos da página (tarefa curta sem fim: meia hora)."""
         try:
             it = self._svc.task(self.resolveId(item_id))
         except AgendaError:
@@ -343,11 +347,41 @@ class AgendaController(QObject):
         sp = span(it["start_time"], it["end_time"]) or (0, MIN_PER_LINE)
         info = {"itemId": it["id"], "title": it["title"], "important": bool(it["important"]),
                 "start": sp[0], "end": sp[1], "recurring": bool(it.get("repeat")),
-                "date": it["date"], "readonly": False}
+                "date": it["date"], "readonly": False, "done": bool(it["done"]),
+                "repeatText": it.get("repeat") or "", "location": it.get("location") or "",
+                "details": plain_details(it.get("details")),
+                # repetição que só o Google sabe calcular: aqui se muda um dia de cada vez
+                "canFollow": bool(it.get("repeat")) and self._svc.repeat_info(it["id"])["freq"] != "dates"}
         if it.get("source") == "google":   # só leitura: o post-it mostra quando e de onde
             info.update(readonly=True, when=it.get("when") or "", calendar=it.get("calendar") or "",
-                        location=it.get("location") or "", color=it.get("color") or "")
+                        color=it.get("color") or "")
         return info
+
+    maxTitle = Property(int, lambda self: MAX_TITLE, constant=True)
+
+    @Slot(str, result="QVariantList")
+    def links(self, text: str) -> list:
+        """Endereços da web no texto: [{start, end, url, host}]."""
+        return find_links(text)
+
+    @Slot(str, result=bool)
+    def openLink(self, url: str) -> bool:
+        """Abre no navegador padrão. Só http e https (links.safe_url)."""
+        url = safe_url(url)
+        if not url:
+            return False
+        ok = QDesktopServices.openUrl(QUrl(url))
+        if not ok:
+            log.warning("o sistema não abriu o link")       # sem o endereço: pode ser pessoal
+        return True
+
+    @Slot(str, str, str)
+    @Slot(str, str, str, str)
+    def setItemInfo(self, item_id: str, field: str, text: str, scope: str = "day") -> None:
+        """Local ("location") ou detalhes ("details") da tarefa; vazio apaga."""
+        if field not in ("location", "details"):
+            return
+        self._run(lambda: self._svc.update(item_id, scope=scope, **{field: text}))
 
     @Slot(str, result="QVariantMap")
     def repeatInfo(self, item_id: str) -> dict:

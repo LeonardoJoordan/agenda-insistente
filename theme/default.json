@@ -12,6 +12,7 @@
     "ruleMinor": "#BDB4A5",
     "title": "#22385E",
     "check": "#2D4A78",
+    "link": "#1F62B0",
     "accent": "#C23B33",
     "important": "#C77A1E",
     "highlight": "#F3D86B",
@@ -156,23 +157,20 @@
     "blockPad": 9,
     "blockGap": 4,
     "lineTimeSize": 12,
-    "gripSize": 14,
-    "gripReach": 5,
+    "gripReach": 7,
+    "lineEdge": 4.5,
+    "edgeStart": 2,
     "blockPadY": 5,
     "splitSize": 15,
-    "splitGap": 3,
-    "loupeSize": 12,
-    "zoomW": 370,
-    "zoomH": 430
+    "splitGap": 3
   },
   "type": {
     "baseSize": 14,
     "scaled": {
       "layout": ["linePitch", "bodySize", "hourSize", "boxSize", "starSize", "repeatSize",
                  "baselineInset", "hourColumn", "dateColumn", "blockTitleSize", "blockTimeSize",
-                 "blockPad", "blockPadY", "lineTimeSize", "gripSize", "splitSize", "splitGap",
-                 "loupeSize", "hintSize"],
-      "erase": ["iconSize", "iconGap"],
+                 "blockPad", "blockPadY", "lineTimeSize", "lineEdge", "splitSize", "splitGap", "hintSize"],
+      "erase": ["iconSize"],
       "google": ["dotSize"],
       "folder": ["previewPitch"]
     }
@@ -207,6 +205,15 @@
         "color": "#C3A8E8"
       }
     ]
+  },
+  "now": {
+    "color": "#C23B33",
+    "opacity": 0.36,
+    "height": 8,
+    "fromTop": 0.25,
+    "roughness": 0.7,
+    "minMs": 5000,
+    "maxMs": 60000
   },
   "block": {
     "washOpacity": 0.55,
@@ -274,7 +281,6 @@
   },
   "erase": {
     "iconSize": 17,
-    "iconGap": 40,
     "iconAngle": -35,
     "tipFraction": 0.38,
     "tipColor": "#E58C86",
@@ -336,6 +342,48 @@
     "arrowW": 14,
     "arrowH": 18,
     "dayW": 21
+  },
+  "card": {
+    "graceMs": 220,
+    "dx": 5,
+    "dy": 9,
+    "jitter": 0.3,
+    "shorter": 6,
+    "padX": 28,
+    "timeY": 34,
+    "timeSize": 32,
+    "dateY": 98,
+    "dateSize": 19,
+    "repeatY": 130,
+    "scopeSize": 15,
+    "bodyY": 142,
+    "bodyYRepeat": 184,
+    "labelW": 58,
+    "labelSize": 14,
+    "textSize": 17,
+    "baselineInset": 5.5,
+    "boxSize": 16,
+    "iconSize": 22,
+    "toolW": 62,
+    "toolH": 42,
+    "toolSpacing": 6,
+    "toolBottom": 18,
+    "toolGap": 12,
+    "closeSize": 15,
+    "markerBand": 10,
+    "markerInset": 1.5,
+    "menuPadX": 18,
+    "menuPadY": 12,
+    "menuSize": 17,
+    "menuGap": 6,
+    "menuIcon": 21,
+    "menuIconGap": 11
+  },
+  "glyph": {
+    "pencilColor": "#E9B63A",
+    "pencilOpacity": 0.7,
+    "calendarColor": "#C23B33",
+    "calendarOpacity": 0.55
   },
   "select": {
     "corner": 8,

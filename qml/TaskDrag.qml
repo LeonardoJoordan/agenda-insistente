@@ -211,4 +211,13 @@ Item {
             color: td.targetIso ? theme.palette.accent : theme.palette.inkMuted
         }
     }
+
+    // Durante o gesto (mover ou esticar), o cursor é o do gesto, e não o do que está embaixo
+    // do mouse. Não recebe cliques: quem apertou continua dono do mouse.
+    MouseArea {
+        anchors.fill: parent
+        visible: td.dragging || !!td.page.resizing
+        acceptedButtons: Qt.NoButton
+        cursorShape: td.page.resizing ? Qt.SizeVerCursor : td.cursor
+    }
 }

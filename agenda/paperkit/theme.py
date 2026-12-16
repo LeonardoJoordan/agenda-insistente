@@ -58,6 +58,7 @@ class Theme:
             "calendar": dict(self.data.get("calendar", {})),
             "repeat": dict(self.data.get("repeat", {})),
             "scope": dict(self.data.get("scope", {})),
+            "card": dict(self.data.get("card", {})),
             "select": dict(self.data.get("select", {})),
             "drag": dict(self.data.get("drag", {})),
             "google": dict(self.data.get("google", {})),
@@ -70,6 +71,7 @@ class Theme:
             "postit": dict(self.data.get("postit", {})),
             "scrub": dict(self.data.get("scrub", {})),
             "cardShadow": dict(self.data.get("cardShadow", self.section("tip").get("shadow", {}))),
+            "now": dict(self.data.get("now", {})),
             "tip": dict(self.data.get("tip", {})),
         }
         factor = float(font_size) / self.base_font_size() if font_size else 1.0

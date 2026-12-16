@@ -7,7 +7,7 @@ import PaperKit
 // Até 4 (metade de cada lado). O primeiro vai para a DIREITA e o lado direito pega o
 // ímpar (2026-12-12, pedido do usuário: um evento só fica à direita; o 2º vai para a
 // esquerda, quase espelhado). Mais que isso: o 4º vira "+N" (à esquerda), que abre a
-// lista do dia logo abaixo dele. Clicar num post-it abre o post-it da lupa (leitura).
+// lista do dia logo abaixo dele. Clicar num post-it abre a ficha (leitura).
 // Feriado: verde-água, a cor do rabisco do calendário; os outros, a cor da agenda.
 Item {
     id: st

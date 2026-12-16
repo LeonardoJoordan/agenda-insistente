@@ -19,61 +19,26 @@ Item {
     // reagendamento em andamento
     property string editId: ""
     property string editTitle: ""
-    property string pickIso: ""
-    property int viewY: 2026
-    property int viewM: 0                 // 0–11, como no Date do JS
 
     PostItJitter { id: jit }       // nunca cai no mesmo lugar (theme.postit)
     function open() { editId = ""; confirmAction = ""; jit.shuffle(); shown = true }
     function close() { shown = false; editId = "" }
 
-    function two(n) { return (n < 10 ? "0" : "") + n }
-    function isoOf(d) { return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) }
-    function dateOf(iso) { var p = iso.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]) }
-    function plusDays(iso, n) { var d = dateOf(iso); d.setDate(d.getDate() + n); return isoOf(d) }
-    readonly property var months: ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO",
-                                   "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"]
-
     function startEdit(entry) {
         editId = entry.itemId
         editTitle = entry.title
-        pickIso = agenda.todayIso
-        var d = dateOf(pickIso)
-        viewY = d.getFullYear(); viewM = d.getMonth()
+        month.show(agenda.todayIso)
         // já vem com o horário original: muitas vezes só a data muda
         times.editStart = entry.start; times.editEnd = entry.end
-        times.showEnd = entry.end - entry.start > agenda.minutesPerLine   // evento longo: início e fim
+        times.showEnd = entry.end - entry.start > agenda.lineLimit   // evento longo: início e fim
         times.activeTime = 0
         note.forceActiveFocus()
     }
-    function pick(iso) {
-        pickIso = iso
-        var d = dateOf(iso)
-        viewY = d.getFullYear(); viewM = d.getMonth()
-    }
-    function shiftMonth(n) {
-        var d = new Date(viewY, viewM + n, 1)
-        viewY = d.getFullYear(); viewM = d.getMonth()
-    }
     function confirmEdit() {
-        var id = editId, iso = pickIso, st = times.editStart, en = times.editEnd
+        var id = editId, iso = month.pickIso, st = times.editStart, en = times.editEnd
         editId = ""
         Qt.callLater(function() { agenda.reschedule(id, iso, st, en) })
     }
-    // grade do mês em reagendamento: semana começa no domingo, como o calendário
-    readonly property var monthCells: {
-        var first = new Date(viewY, viewM, 1)
-        var offset = first.getDay()
-        var days = new Date(viewY, viewM + 1, 0).getDate()
-        var rows = Math.ceil((offset + days) / 7)
-        var out = []
-        for (var i = 0; i < rows * 7; i++) {
-            var dn = i - offset + 1
-            out.push(dn >= 1 && dn <= days ? isoOf(new Date(viewY, viewM, dn)) : "")
-        }
-        return out
-    }
-
     // ações em massa: o 1º clique pede confirmação, o 2º (em até confirmMs) executa
     property string confirmAction: ""
     Timer { id: confirmTimer; interval: theme.pending.confirmMs; onTriggered: pend.confirmAction = "" }
@@ -369,114 +334,14 @@ Item {
                 color: theme.palette.inkMuted
             }
 
-            // atalhos de data
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 108
-                spacing: 18
-                Repeater {
-                    model: [{ label: "hoje", days: 0 }, { label: "amanhã", days: 1 }, { label: "+1 semana", days: 7 }]
-                    delegate: MarkerAction {
-                        id: quick
-                        required property var modelData
-                        readonly property string iso: pend.plusDays(agenda.todayIso, modelData.days)
-                        objectName: "quick." + modelData.label
-                        text: modelData.label
-                        font.pixelSize: 17
-                        seedKey: "pending.quick." + modelData.days
-                        marked: pend.pickIso === quick.iso || hovered
-                        onClicked: pend.pick(quick.iso)
-                    }
-                }
+            MiniMonth {
+                id: month
+                x: 52; y: 108
+                width: note.width - 104
+                seedKey: "pending"
             }
 
-            // mês: ‹ DEZEMBRO 2026 ›
-            readonly property real gridX: 52
-            readonly property real cellW: (note.width - 2 * gridX) / 7
-            readonly property real cellH: 21
-            readonly property real gridY: 186
-            InkArrow {
-                direction: -1
-                width: 22; height: 26
-                x: editView.gridX - 4; y: 140
-                seedKey: "pending.prevMonth"
-                TapHandler { onTapped: pend.shiftMonth(-1) }
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-            }
-            Text {
-                textFormat: Text.PlainText
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 142
-                text: pend.months[pend.viewM] + " " + pend.viewY
-                font.family: theme.fonts.display
-                font.pixelSize: 17
-                font.bold: true
-                color: theme.palette.ink
-            }
-            InkArrow {
-                direction: 1
-                width: 22; height: 26
-                x: note.width - editView.gridX - 18; y: 140
-                seedKey: "pending.nextMonth"
-                TapHandler { onTapped: pend.shiftMonth(1) }
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-            }
-            Repeater {
-                model: ["D", "S", "T", "Q", "Q", "S", "S"]
-                delegate: Text {
-                    textFormat: Text.PlainText
-                    required property string modelData
-                    required property int index
-                    x: editView.gridX + index * editView.cellW
-                    y: 166
-                    width: editView.cellW
-                    horizontalAlignment: Text.AlignHCenter
-                    text: modelData
-                    font.family: theme.fonts.display
-                    font.pixelSize: 13
-                    font.bold: true
-                    color: theme.palette.inkMuted
-                }
-            }
-            Repeater {
-                model: pend.monthCells
-                delegate: Item {
-                    id: dayCell
-                    required property string modelData
-                    required property int index
-                    readonly property bool past: modelData !== "" && modelData < agenda.todayIso
-                    objectName: "day." + modelData
-                    x: editView.gridX + (index % 7) * editView.cellW
-                    y: editView.gridY + Math.floor(index / 7) * editView.cellH
-                    width: editView.cellW
-                    height: editView.cellH
-                    visible: modelData !== ""
-                    Highlight {
-                        visible: dayCell.modelData === pend.pickIso
-                        anchors.fill: parent
-                        anchors.margins: 2
-                        seedKey: "pending.pick." + dayCell.modelData
-                    }
-                    HandCircle {
-                        visible: dayCell.modelData === agenda.todayIso
-                        anchors.centerIn: parent
-                        width: editView.cellH * 1.25; height: editView.cellH * 1.1
-                        seedKey: "pending.today." + dayCell.modelData
-                    }
-                    Text {
-                        textFormat: Text.PlainText
-                        anchors.centerIn: parent
-                        text: dayCell.modelData ? +dayCell.modelData.slice(8) : ""
-                        font.family: theme.fonts.body
-                        font.pixelSize: 15
-                        color: dayCell.past ? theme.palette.inkFaint : theme.palette.ink
-                    }
-                    TapHandler { enabled: !dayCell.past; onTapped: pend.pick(dayCell.modelData) }
-                    HoverHandler { cursorShape: dayCell.past ? Qt.ArrowCursor : Qt.PointingHandCursor }
-                }
-            }
-
-            // horário: o mesmo ajuste do post-it da lupa (evento longo: início e fim)
+            // horário: o mesmo ajuste da ficha (evento longo: início e fim)
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: note.height - 112

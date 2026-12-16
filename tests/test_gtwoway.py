@@ -438,5 +438,69 @@ class TwoWayTest(unittest.TestCase):
             self.a.tw.sync()
 
 
+class InfoSyncTest(unittest.TestCase):
+    """Local e detalhes: location e description no Google."""
+    setUp, tearDown = TwoWayTest.setUp, TwoWayTest.tearDown
+    own_events, connect_both, converge = TwoWayTest.own_events, TwoWayTest.connect_both, TwoWayTest.converge
+
+    def info(self, pc, iso, title):
+        it = pc.find(iso, title)
+        return it["location"] or "", it["details"] or ""
+
+    def test_place_and_details_travel(self):
+        i = self.a.add("2026-12-14", "13:00 Reunião", location="Sala 3", details="um\ndois")
+        self.connect_both()
+        ev = self.own_events()["Reunião"]
+        self.assertEqual((ev["location"], ev["description"]), ("Sala 3", "um\ndois"))
+        self.assertEqual(self.info(self.b, "2026-12-14", "Reunião"), ("Sala 3", "um\ndois"))
+        # o outro computador apaga o local; o celular muda os detalhes
+        self.b.svc.update(self.b.find("2026-12-14", "Reunião")["id"], location="")
+        self.converge()
+        self.assertEqual(self.own_events()["Reunião"]["location"], "")
+        self.g.api().patch_event(self.g.own_id(), i.replace("-", ""), {"description": "do <b>celular</b>"})
+        self.converge()
+        self.assertEqual(self.info(self.a, "2026-12-14", "Reunião"), ("", "do <b>celular</b>"))
+        self.assertEqual(self.a.svc.view(i)["details"], "do celular")
+
+    def test_series_and_one_day(self):
+        i = self.a.add("2026-12-14", "07:00 Café", location="Casa")
+        self.a.svc.set_repeat(i, {"freq": "daily"})
+        self.connect_both()
+        self.a.svc.update(self.a.find("2026-12-16", "Café")["id"], details="só hoje")
+        self.converge()
+        self.assertEqual(self.info(self.b, "2026-12-16", "Café"), ("Casa", "só hoje"))
+        self.assertEqual(self.info(self.b, "2026-12-17", "Café"), ("Casa", ""))
+
+    def upgraded(self):
+        """Como fica o banco de quem já sincronizava na 1.2.0 (migração 10)."""
+        with self.a.repo.cx as cx:
+            cx.execute("UPDATE items SET location = NULL, details = NULL, g_etag = NULL")
+            cx.execute("UPDATE series SET location = NULL, details = NULL, g_etag = NULL")
+        self.a.repo.g_set_meta("sync_token", None)
+
+    def test_upgrade_reads_what_the_phone_wrote(self):
+        i = self.a.add("2026-12-14", "13:00 Reunião")
+        self.connect_both()
+        self.g.api().patch_event(self.g.own_id(), i.replace("-", ""), {"location": "Rua A"})
+        self.a.sync()
+        self.upgraded()
+        self.a.sync()
+        self.assertEqual(self.info(self.a, "2026-12-14", "Reunião"), ("Rua A", ""))
+
+    def test_upgrade_never_erases_what_was_not_read(self):
+        i = self.a.add("2026-12-14", "13:00 Reunião")
+        self.connect_both()
+        self.g.api().patch_event(self.g.own_id(), i.replace("-", ""), {"location": "Rua A", "description": "x"})
+        self.a.sync()
+        self.upgraded()
+        self.a.svc.set_title(i, "Reunião geral")         # mudança daqui, mais nova que a do celular
+        with self.a.repo.cx as cx:
+            cx.execute("UPDATE items SET updated_at = '2027-01-01T00:00:00+00:00'")
+        self.a.sync()
+        ev = self.own_events()["Reunião geral"]
+        self.assertEqual((ev["location"], ev["description"]), ("Rua A", "x"))
+        self.assertEqual(self.info(self.a, "2026-12-14", "Reunião geral"), ("Rua A", "x"))   # e agora conhece
+
+
 if __name__ == "__main__":
     unittest.main()

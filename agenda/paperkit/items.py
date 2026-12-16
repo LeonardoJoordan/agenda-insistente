@@ -10,12 +10,13 @@ import math
 import random
 from functools import lru_cache
 
-from PySide6.QtCore import Property, QPointF, QRectF, QSize, Qt, Signal, Slot
+from PySide6.QtCore import Property, QObject, QPointF, QRectF, QSize, Qt, Signal, Slot
 from PySide6.QtGui import (QBrush, QColor, QFont, QImage, QLinearGradient, QPainter, QPainterPath,
-                           QPen, QRadialGradient, QTransform)
+                           QPen, QRadialGradient, QSyntaxHighlighter, QTextCharFormat, QTransform)
 from PySide6.QtQml import QmlElement
-from PySide6.QtQuick import QQuickPaintedItem
+from PySide6.QtQuick import QQuickPaintedItem, QQuickTextDocument
 
+from ..links import find_links
 from .ink import (Rng, fbm1, hand_ellipse, noise1, ink_path, rough_rect, seed_of, sheet_outline,
                   wobble_line)
 from .theme import current_theme
@@ -1149,6 +1150,34 @@ class InkMarker(InkItem):
 
 
 @QmlElement
+class NowStroke(InkItem):
+    """A hora atual: uma pincelada de aguada (tinta bem diluída) de ponta a ponta, que fica
+    entre o papel e a pauta. Uma passada só (pedido do usuário). É pintada uma vez só: com o tempo, quem anda é o item.
+    Tokens em theme "now"."""
+
+    def draw(self, p, t):
+        W, H = self.width(), self.height()
+        if W < 20 or H < 3:
+            return
+        cfg = t.section("now")
+        color = QColor(cfg.get("color", "#C23B33"))
+        amp = float(cfg.get("roughness", 0.7))
+        mid = H / 2
+        r = Rng(self.seed("end"))
+        half = H * 0.43
+        x0, x1 = r.uniform(1, 5), W - r.uniform(1, 9)
+        top = wobble_line(x0, mid - half * 0.8, x1, mid - half * 0.7, self.seed("top"), amp, 90, step=8)
+        bot = wobble_line(x1 - half * 0.6, mid + half * 0.7, x0 + half * 0.4, mid + half * 0.85,
+                          self.seed("bot"), amp, 90, step=8)
+        path = QPainterPath(QPointF(*top[0]))
+        for q in top[1:] + bot:
+            path.lineTo(QPointF(*q))
+        path.closeSubpath()
+        color.setAlphaF(float(cfg.get("opacity", 0.36)))
+        p.fillPath(path, color)
+
+
+@QmlElement
 class MarkerScrub(InkItem):
     """Duas passadas de marca-texto, de quem tentou pintar a palavra (opção escolhida no
     bilhete "Próximas tarefas", 1.1.0, pedido do usuário: destacar mais que uma linha só).
@@ -1244,6 +1273,7 @@ class InkBlock(InkItem):
             self._marker_band(p, cfg, m, W, H)
 
     def _marker_band(self, p, cfg, m, W, H):
+        """As quatro passadas (também no MarkerFrame, em volta da ficha)."""
         band = min(float(cfg.get("markerBand", 5.5)), (H - 2 * m) * 0.22, (W - 2 * m) * 0.22)
         leak = float(cfg.get("markerLeak", 1.1))      # quanto a borda oscila
         bias = float(cfg.get("markerInset", 0.5))     # > 0: tende para dentro
@@ -1278,6 +1308,21 @@ class InkBlock(InkItem):
                 path.lineTo(QPointF(*q))
             path.closeSubpath()
             p.fillPath(path, color)
+
+
+@QmlElement
+class MarkerFrame(InkBlock):
+    """Só a moldura de marca-texto do bloco importante, em volta de um post-it (a ficha da
+    tarefa destacada). Mais larga, na proporção do papel (tokens card.marker*)."""
+
+    def draw(self, p, t):
+        if self.width() < 6 or self.height() < 6 or not self.customColor:
+            return
+        card = t.section("card")
+        self._marker = self.customColor
+        cfg = dict(t.section("block"), markerBand=card.get("markerBand", 10),
+                   markerInset=card.get("markerInset", 1.5))
+        self._marker_band(p, cfg, 2.5, self.width(), self.height())
 
 
 @QmlElement
@@ -1356,11 +1401,13 @@ class Ribbon(InkItem):
 @QmlElement
 class InkGlyph(InkItem):
     """Ícones de controle desenhados à mão: 'close' (×), 'minimize' (–), 'gear',
-    'grip' (alça de esticar: dois traços curtos, um sobre o outro), 'plus', 'minus',
+    'plus', 'minus',
     'loupe' (lupa: abrir o texto inteiro), 'clock' (relógio: reagendar) e 'repeat'
     (↻: a tarefa se repete / abrir o post-it "Repetir"), 'dot' (ponto cheio feito à
     mão: evento do Google, na cor da agenda dele, no lugar da caixa de seleção) e
-    'eraser' (borracha: apagar a tarefa; ponta com aguada na cor de theme "erase")."""
+    'eraser' (borracha: apagar a tarefa; ponta com aguada na cor de theme "erase"),
+    'pencil' (lápis: editar o texto) e 'calendar' (folhinha: mudar a data), com aguada
+    nas cores de theme "glyph"."""
     DEFAULT_TONE = "inkMuted"
     glyphChanged = Signal()
     glyph = Property(str, **_prop("_glyph", "glyphChanged", "close"), notify=glyphChanged)
@@ -1391,6 +1438,12 @@ class InkGlyph(InkItem):
         if self.glyph == "eraser":
             self._draw_eraser(p, t, color, w * 0.75)
             return
+        if self.glyph == "pencil":
+            self._draw_pencil(p, t, color, w * 0.75)
+            return
+        if self.glyph == "calendar":
+            self._draw_calendar(p, t, color, w * 0.75)
+            return
         if self.glyph == "minimize":
             strokes = [((m, H * 0.6), (W - m, H * 0.56))]
         elif self.glyph in ("plus", "minus"):
@@ -1401,10 +1454,6 @@ class InkGlyph(InkItem):
             if self.glyph == "plus":
                 strokes.append(((c, q), (c - 0.4, H - q)))
             w *= 0.85
-        elif self.glyph == "grip":
-            g = W * 0.14
-            strokes = [((g, H * 0.3), (W - g, H * 0.27)), ((g * 1.8, H * 0.72), (W - g * 1.8, H * 0.7))]
-            w *= 0.75
         else:
             strokes = [((m, m), (W - m, H - m)), ((W - m, m * 1.05), (m * 1.05, H - m))]
         for k, (a, b) in enumerate(strokes):
@@ -1439,7 +1488,7 @@ class InkGlyph(InkItem):
         """↻: uma volta quase inteira, à mão, terminando numa ponta de seta."""
         W, H = self.width(), self.height()
         cx, cy, r = W / 2, H / 2 + 0.3, min(W, H) * 0.34
-        a0, a1 = -1.15, -1.15 + 2 * math.pi * 0.8        # começa perto das 2h, sentido horário
+        a0, a1 = -1.15, -1.15 + 2 * math.pi * 0.76       # começa perto das 2h, sentido horário
         n = 28
         pts = []
         for k in range(n + 1):
@@ -1447,15 +1496,18 @@ class InkGlyph(InkItem):
             rr = r * (1 + 0.05 * fbm1(self.seed("arc"), k * 0.35))
             pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
         fill_ink(p, pts, w, self.seed("aw"), color, taper=3, min_ratio=0.5)
-        # ponta: dois traços curtos voltando da ponta do arco
+        # ponta cheia, seguindo o traço: com dois risquinhos ela sumia no arco (parecia uma
+        # ferradura), e no menu o símbolo tem de se explicar sozinho
         ex, ey = pts[-1]
-        tx, ty = -math.sin(a1), math.cos(a1)              # tangente (sentido do traço)
-        L = r * 0.62
-        for k, rot in enumerate((2.55, -2.35)):
-            c, sn = math.cos(rot), math.sin(rot)
-            dx, dy = tx * c - ty * sn, tx * sn + ty * c
-            hp = wobble_line(ex, ey, ex + dx * L, ey + dy * L, self.seed("head", k), 0.1, 5, step=0.7)
-            fill_ink(p, hp, w * 0.95, self.seed("hw", k), color, taper=1.5, min_ratio=0.6)
+        a = a1 + 0.22                                     # a ponta acompanha a curva
+        tx, ty = -math.sin(a), math.cos(a)
+        L, B = r * 0.78, r * 0.56
+        head = [(ex + tx * L, ey + ty * L), (ex - ty * B, ey + tx * B), (ex + ty * B, ey - tx * B)]
+        path = QPainterPath(QPointF(*head[0]))
+        for q in head[1:]:
+            path.lineTo(QPointF(*q))
+        path.closeSubpath()
+        p.fillPath(path, color)
 
     def _draw_eraser(self, p, t, color, w):
         """Borracha deitada na diagonal: corpo à mão, a ponta (que encosta no papel) com
@@ -1484,6 +1536,61 @@ class InkGlyph(InkItem):
         for k, (ax, ay, bx, by) in enumerate(((0.16, 0.86, 0.3, 0.84), (0.38, 0.92, 0.47, 0.91))):
             pts = wobble_line(W * ax, H * ay, W * bx, H * by, self.seed("crumb", k), 0.1, 4, step=0.7)
             fill_ink(p, pts, w * 0.8, self.seed("cw", k), color, taper=1, min_ratio=0.5)
+
+    @staticmethod
+    def _wash(p, t, name, pts):
+        """Aguada (theme "glyph": <name>Color, <name>Opacity) dentro do polígono."""
+        cfg = t.section("glyph")
+        c = QColor(cfg.get(name + "Color", "#E3B23C"))
+        c.setAlphaF(float(cfg.get(name + "Opacity", 0.6)))
+        path = QPainterPath(QPointF(*pts[0]))
+        for q in pts[1:]:
+            path.lineTo(QPointF(*q))
+        path.closeSubpath()
+        p.fillPath(path, c)
+
+    def _draw_pencil(self, p, t, color, w):
+        """Lápis na diagonal, escrevendo para baixo e para a esquerda: corpo com aguada,
+        ponta afiada com o grafite e a divisa da borrachinha."""
+        s = min(self.width(), self.height())
+        L, T = s * 0.98, s * 0.27
+        p.save()
+        p.translate(self.width() * 0.52, self.height() * 0.48)
+        p.rotate(-45)
+        x0, x1, h = -L / 2, L / 2, T / 2
+        cone = x0 + L * 0.26
+        self._wash(p, t, "pencil", [(cone, -h), (x1, -h), (x1, h), (cone, h)])
+        lines = [(x0, 0, cone, -h), (cone, -h, x1, -h), (x1, -h, x1, h), (x1, h, cone, h),
+                 (cone, h, x0, 0), (cone, -h, cone, h), (x1 - L * 0.17, -h, x1 - L * 0.17, h)]
+        for k, seg in enumerate(lines):
+            pts = wobble_line(*seg, self.seed("pencil", k), 0.2, 8, step=1.0)
+            fill_ink(p, pts, w, self.seed("pw", k), color, taper=1, min_ratio=0.65, var=0.1)
+        lead = wobble_line(x0, 0, x0 + L * 0.1, 0, self.seed("lead"), 0.05, 4, step=0.7)
+        fill_ink(p, lead, w * 1.9, self.seed("lw"), color, taper=1, min_ratio=0.7)
+        p.restore()
+
+    def _draw_calendar(self, p, t, color, w):
+        """Folhinha de parede: cabeçalho com aguada, duas argolas e os dias."""
+        W, H = self.width(), self.height()
+        s = min(W, H)
+        bw, bh = s * 0.76, s * 0.7
+        x0, y0 = (W - bw) / 2, (H - bh) / 2 + s * 0.06
+        yh = y0 + bh * 0.3
+        self._wash(p, t, "calendar", [(x0, y0), (x0 + bw, y0), (x0 + bw, yh), (x0, yh)])
+        for k, st in enumerate(rough_rect(x0, y0, bw, bh, self.seed("page"), amp=0.25,
+                                          overshoot=0.5, jitter=0.3)):
+            fill_ink(p, st, w, self.seed("cw", k), color, taper=1.5, min_ratio=0.6, var=0.1)
+        lines = [(x0, yh, x0 + bw, yh)]
+        lines += [(x0 + bw * f, y0 - s * 0.1, x0 + bw * f, y0 + s * 0.07) for f in (0.28, 0.72)]
+        for k, seg in enumerate(lines):
+            pts = wobble_line(*seg, self.seed("cl", k), 0.15, 8, step=1.0)
+            fill_ink(p, pts, w * (0.85 if k == 0 else 1.2), self.seed("clw", k), color, taper=1, min_ratio=0.65)
+        r = s * 0.04
+        p.setPen(Qt.NoPen)
+        p.setBrush(color)
+        for fy in (0.5, 0.77):
+            for fx in (0.23, 0.5, 0.77):
+                p.drawEllipse(QPointF(x0 + bw * fx, y0 + bh * fy), r, r)
 
     def _draw_clock(self, p, color, w):
         """Relógio: mostrador à mão e dois ponteiros."""
@@ -1532,3 +1639,48 @@ class InkArrow(InkItem):
         pts += wobble_line(*b, *c, self.seed("b"), 0.3, 10, step=1.2)[1:]
         fill_ink(p, pts, t.stroke("ink", 1.5) * 1.4, self.seed("w"), t.color(self.tone),
                  taper=3, min_ratio=0.4)
+
+
+# ---------------------------------------------------------------- texto
+
+class _LinkPainter(QSyntaxHighlighter):
+    """Pinta os links de um documento, sem mudar o texto."""
+
+    def __init__(self, doc, color):
+        super().__init__(doc)
+        self.ink = QColor(color)
+
+    def highlightBlock(self, text):
+        for link in find_links(text):
+            f = QTextCharFormat()
+            f.setForeground(self.ink)
+            f.setFontUnderline(True)
+            self.setFormat(link["start"], link["end"] - link["start"], f)
+
+
+@QmlElement
+class LinkInk(QObject):
+    """Links na cor da tinta de link num TextEdit: LinkInk { document: campo.textDocument }."""
+    documentChanged = Signal()
+    colorChanged = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._doc, self._color, self._painter = None, "#1F62B0", None
+
+    def _set_document(self, doc):
+        self._doc = doc
+        self._painter = _LinkPainter(doc.textDocument(), self._color) if doc else None
+        self.documentChanged.emit()
+
+    def _set_color(self, color):
+        if color == self._color:
+            return
+        self._color = color
+        if self._painter:
+            self._painter.ink = QColor(color)
+            self._painter.rehighlight()
+        self.colorChanged.emit()
+
+    document = Property(QQuickTextDocument, lambda self: self._doc, _set_document, notify=documentChanged)
+    color = Property(str, lambda self: self._color, _set_color, notify=colorChanged)

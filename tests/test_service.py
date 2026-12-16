@@ -11,7 +11,7 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agenda.data import Repository                      # noqa: E402
-from agenda.service import AgendaError, AgendaService, parse_clock, parse_date  # noqa: E402
+from agenda.service import AgendaError, AgendaService, parse_clock, parse_date, plain_details  # noqa: E402
 
 TODAY = date(2026, 12, 12)          # um sábado
 
@@ -70,7 +70,7 @@ class ServiceTest(unittest.TestCase):
         with self.assertRaises(AgendaError):
             self.add("x", start="10:00", end="09:00")
         with self.assertRaises(AgendaError):
-            self.add("x" * 121, start="10:00")
+            self.add("x" * 501, start="10:00")
         self.assertEqual(self.add("02:00 madrugada")["start_time"], "02:00")
         with self.assertRaisesRegex(AgendaError, "meia-noite"):
             self.add("23:30-01:00 Filme")                # não passa da meia-noite
@@ -163,6 +163,58 @@ class ServiceTest(unittest.TestCase):
         self.add("depois", iso="2026-12-14", start="09:00", important=True)
         self.assertEqual([t["title"] for t in self.svc.upcoming()], ["amanhã", "depois"])
         self.assertEqual([t["title"] for t in self.svc.upcoming(important_only=True)], ["depois"])
+
+
+class InfoTest(unittest.TestCase):
+    """Local e detalhes (a ficha da tarefa)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repository(os.path.join(self.tmp.name, "t.db"))
+        self.svc = AgendaService(self.repo, today=lambda: TODAY)
+
+    def tearDown(self):
+        self.repo.cx.close()
+        self.tmp.cleanup()
+
+    def info(self, iso):
+        v = self.svc.day(iso)[0]
+        return v["location"], v["details"]
+
+    def test_write_and_clear(self):
+        i = self.svc.add("2026-12-12", "07:00 Café", location="  Sala\n 3 ", details="um\r\ndois\n")
+        self.assertEqual(self.info("2026-12-12"), ("Sala 3", "um\ndois"))
+        self.svc.update(i, details="")
+        self.assertEqual(self.info("2026-12-12"), ("Sala 3", None))
+        with self.assertRaises(AgendaError):
+            self.svc.update(i, location="x" * 301)
+        with self.assertRaises(AgendaError):
+            self.svc.update(i, details="x" * 8001)
+
+    def test_series_scope(self):
+        i = self.svc.add("2026-12-12", "07:00 Café", location="Casa")
+        self.svc.set_repeat(i, {"freq": "daily"})
+        day = lambda iso: self.svc.day(iso)[0]["id"]  # noqa: E731
+        self.assertEqual(self.info("2026-12-20"), ("Casa", None))            # a série leva o local
+        self.svc.update(day("2026-12-13"), details="só hoje")
+        self.svc.update(day("2026-12-14"), location="Padaria", scope="following")
+        self.assertEqual(self.info("2026-12-13"), ("Casa", "só hoje"))
+        self.assertEqual(self.info("2026-12-14"), ("Padaria", None))
+        self.assertEqual(self.info("2026-12-20"), ("Padaria", None))
+        # um dia ajustado à mão mantém o que é dele
+        self.svc.update(day("2026-12-16"), details="meu")
+        self.svc.update(day("2026-12-15"), details="todos", scope="following")
+        self.assertEqual([self.info(f"2026-12-{d}")[1] for d in (14, 15, 16, 17)], [None, "todos", "meu", "todos"])
+
+    def test_google_html(self):
+        raw = "<p>Olá&nbsp;<b>mundo</b></p><ul><li>a</li><li>b &amp; c</li></ul>"
+        self.assertEqual(plain_details(raw), "Olá mundo\n\n- a\n- b & c")
+        self.assertEqual(plain_details("2 < 3 e x<y>z"), "2 < 3 e x<y>z")     # texto comum fica como é
+        i = self.svc.add("2026-12-12", "07:00 Café")
+        self.repo.update(i, details=raw)
+        rev = self.repo.get(i)["g_rev"]
+        self.svc.update(i, details=plain_details(raw))                        # sem mudança: não grava
+        self.assertEqual((self.repo.get(i)["details"], self.repo.get(i)["g_rev"]), (raw, rev))
 
 
 if __name__ == "__main__":

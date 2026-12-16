@@ -231,6 +231,16 @@ def fmt_task(t: dict) -> str:
     return f"{box} {_when(t):>11}  {t['title']}{star}{rep}   ({short_id(t['id'])})"
 
 
+def fmt_full(t: dict) -> str:
+    """Uma tarefa só ("ver"): a linha de sempre e, embaixo, local e detalhes."""
+    out = [fmt_task(t)]
+    if t.get("location"):
+        out.append(f"   Local: {t['location']}")
+    if t.get("details"):
+        out += ["   " + ln for ln in t["details"].split("\n")]
+    return "\n".join(out)
+
+
 def _ddmm(iso: str) -> str:
     d = date.fromisoformat(iso)
     return f"{WEEKDAYS[d.weekday()][:3]} {d.day:02d}/{d.month:02d}/{d.year}"
@@ -286,7 +296,8 @@ def run_get(ctx, a):
 
 def run_add(ctx, a):
     iso = parse_date(a["date"], _today(ctx))
-    new_id = ctx.svc.add(iso, a["text"], start=a["start"], end=a["end"], important=bool(a["important"]))
+    new_id = ctx.svc.add(iso, a["text"], start=a["start"], end=a["end"], important=bool(a["important"]),
+                         location=a["location"], details=a["details"])
     return {"message": "Tarefa criada.", "task": ctx.svc.view(new_id)}
 
 
@@ -301,11 +312,15 @@ def run_update(ctx, a):
         kw["start"] = a["start"]
     if a["end"] is not None:
         kw["end"] = a["end"]
+    for k in ("location", "details"):
+        if a[k] is not None:
+            kw[k] = a[k]
     for k in ("important", "done"):
         if a[k] is not None:
             kw[k] = _bool(a[k], k)
     if not kw:
-        raise AgendaError("Nada para mudar: diga title, date, start, end, important ou done.")
+        raise AgendaError("Nada para mudar: diga title, date, start, end, location, details, important "
+                          "ou done.")
     scope = _scope(a["scope"])
     ctx.svc.update(tid, scope=scope, **kw)
     msg = "Tarefa atualizada" + (" (este dia e os próximos)." if scope == "following" else ".")
@@ -820,33 +835,40 @@ COMMANDS: list[Command] = [
     Command("list_day", "dia", "Tarefas de um dia",
             "Lista as tarefas de um dia (com a frase do dia), em ordem de horário. Cada tarefa tem id, "
             "date, start, end (sem fim definido = início + 30 min), title, important, done e kind "
-            "(line = até 30 min, uma linha da agenda; block = evento longo).",
+            "(line = até 30 min, uma linha da agenda; block = evento longo), e location (local) e "
+            "details (texto livre) quando houver.",
             [Param("date", "string", P_DATE.desc, positional=True)], run_day, fmt_day, read_only=True),
-    Command("get_task", "ver", "Ver uma tarefa", "Mostra uma tarefa pelo id.", [P_ID], run_get,
-            fmt_task, read_only=True),
+    Command("get_task", "ver", "Ver uma tarefa", "Mostra uma tarefa pelo id, com local e detalhes.",
+            [P_ID], run_get, fmt_full, read_only=True),
     Command("add_task", "nova", "Criar tarefa",
             "Cria uma tarefa. O horário pode vir em start/end ou no começo do texto, como se digita na "
             "agenda: \"07:15 Remédio\", \"7h30 Café\", \"13:00-14:30 Reunião\", \"13-14 Almoço\". "
             "Qualquer horário do dia (00:00 a 23:59); a tarefa termina até a meia-noite (fim 24:00 = "
             "00:00). Mais de 30 min vira evento longo.",
-            [Param("text", "string", "texto da tarefa (máx. 120), opcionalmente com o horário na frente",
+            [Param("text", "string", "texto da tarefa (máx. 500), opcionalmente com o horário na frente",
                    required=True, positional=True),
              P_DATE,
              Param("start", "string", "início HH:MM (se não vier no texto)", cli="--inicio"),
              Param("end", "string", "fim HH:MM (opcional; sem fim = 30 min)", cli="--fim"),
              Param("important", "boolean", "marcar como importante (✱)", default=False,
-                   cli="--importante", flag=True)],
+                   cli="--importante", flag=True),
+             Param("location", "string", "local (máx. 300)", cli="--local"),
+             Param("details", "string", "detalhes: texto livre, várias linhas (máx. 8000)",
+                   cli="--detalhes")],
             run_add, fmt_msg, writes=True),
     Command("update_task", "editar", "Editar tarefa",
             "Muda só o que for passado: title, date (reagendar para outro dia), start (sozinho move e "
-            "mantém a duração), end (\"\" volta a 30 min), important, done. Numa tarefa que repete, "
+            "mantém a duração), end (\"\" volta a 30 min), location e details (\"\" apaga), important, "
+            "done. Numa tarefa que repete, "
             "scope=day muda só este dia e scope=following muda este dia e os próximos (title, "
-            "start/end e important; date e done valem só para um dia).",
+            "start/end, location, details e important; date e done valem só para um dia).",
             [P_ID,
              Param("title", "string", "texto novo", cli="--texto"),
              Param("date", "string", "novo dia (mesmos formatos de list_day)", cli="--data"),
              Param("start", "string", "novo início HH:MM", cli="--inicio"),
              Param("end", "string", "novo fim HH:MM (\"\" = meia hora)", cli="--fim"),
+             Param("location", "string", "local (\"\" apaga)", cli="--local"),
+             Param("details", "string", "detalhes, texto livre (\"\" apaga)", cli="--detalhes"),
              Param("important", "boolean", "importante (sim/não)", cli="--importante"),
              Param("done", "boolean", "concluída (sim/não)", cli="--concluida"),
              P_SCOPE],

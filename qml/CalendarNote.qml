@@ -4,7 +4,7 @@ import PaperKit
 // Bilhete do calendário mensal, preso por fita.
 Item {
     id: note
-    property real veil: 0          // 0–1: véu branco por cima (post-it da lupa aberto)
+    property real veil: 0          // 0–1: véu branco por cima (post-it aberto)
     readonly property var maskMargins: ({ l: 16, t: 26, r: 22, b: 24 })
     readonly property real gridX: 24
     readonly property real gridY: 99

@@ -25,7 +25,7 @@ Item {
         te.scope = scope || "day"
         start = info.start; end = info.end
         times.editStart = start; times.editEnd = end
-        times.showEnd = end - start > agenda.minutesPerLine   // uma linha só: só o início
+        times.showEnd = end - start > agenda.lineLimit   // uma linha só: só o início
         var p = anchor.mapToItem(te, 0, anchor.height / 2)
         anchorX = p.x; anchorY = p.y
         shown = true

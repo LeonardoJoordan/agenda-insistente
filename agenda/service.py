@@ -21,11 +21,13 @@ AgendaError com uma mensagem em português, pronta para mostrar.
 """
 from __future__ import annotations
 
+import html
 import re
 import unicodedata
 from datetime import date, datetime, timedelta
 
 from .data import Repository, now_utc
+from .links import find_links, safe_url
 from .layout import (LINE_COUNT, MIN_PER_LINE, PAGE_MINUTES, clock, is_block, page_minute,
                      parse_time_prefix, span)
 from . import gcal
@@ -34,6 +36,9 @@ from .recurrence import count_before, describe, last_day, normalize, occurrences
 LINES_PER_HOUR = 60 // MIN_PER_LINE
 SNAP_MINUTES = 5
 _UNSET = object()
+MAX_TITLE = 500                    # era 120: um link colado no texto ficava cortado, e não abria
+MAX_LOCATION = 300
+MAX_DETAILS = 8000                 # a descrição do Google aceita 8192
 
 WEEKDAYS_PT = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
 
@@ -132,6 +137,34 @@ def parse_clock(text: str | None, *, as_end: bool = False) -> str:
     return hhmm
 
 
+_HTML = re.compile(r"</?(?:a|b|br|div|em|font|h\d|html-blob|i|li|ol|p|span|strong|u|ul)\b[^<>]*>|&(?:nbsp|amp|lt|gt|quot|#\d+);",
+                   re.IGNORECASE)
+
+
+_ANCHOR = re.compile(r"<a\b[^<>]*?\bhref\s*=\s*[\"']([^\"'<>]+)[\"'][^<>]*>(.*?)</a\s*>", re.IGNORECASE | re.DOTALL)
+
+
+def _anchor(m: re.Match) -> str:
+    """"clique aqui" com link vira "clique aqui (https://…)"; um endereço já à vista, só ele."""
+    url, shown = m.group(1), m.group(2)
+    if find_links(html.unescape(_HTML.sub("", shown))) or not safe_url(html.unescape(url)):
+        return shown
+    return f"{shown} ({url})"
+
+
+def plain_details(raw: str | None) -> str:
+    """Detalhes como texto simples. O Google guarda a descrição editada na página dele em
+    HTML; o banco guarda como veio (a formatação só se perde se o texto for mudado aqui)."""
+    s = (raw or "").replace("\r\n", "\n")
+    if _HTML.search(s):
+        s = _ANCHOR.sub(_anchor, s)
+        s = re.sub(r"<li\b[^<>]*>", "\n- ", s, flags=re.IGNORECASE)
+        s = re.sub(r"<br\b[^<>]*>|</(?:p|div|ul|ol|h\d)>", "\n", s, flags=re.IGNORECASE)
+        s = html.unescape(_HTML.sub(lambda m: m.group(0) if m.group(0)[0] == "&" else "", s))
+        s = re.sub(r"\n{3,}", "\n\n", s.replace("\xa0", " "))
+    return s.strip()
+
+
 def task_view(it: dict) -> dict:
     """Tarefa como as ferramentas a mostram: fim real (sem fim = início + 30 min).
     repeat: a regra da série em palavras ("todo dia"), ou None."""
@@ -140,7 +173,7 @@ def task_view(it: dict) -> dict:
                 "end": it.get("real_end"), "title": it["title"], "important": False, "done": False,
                 "kind": "all_day" if it.get("all_day") else "google", "repeat": None,
                 "source": "google", "calendar": it.get("calendar"), "note": it.get("note") or None,
-                "location": it.get("location")}
+                "location": it.get("location") or None, "details": plain_details(it.get("details")) or None}
     sp = span(it.get("start_time"), it.get("end_time"))
     return {
         "id": it["id"],
@@ -152,6 +185,8 @@ def task_view(it: dict) -> dict:
         "done": bool(it["done"]),
         "kind": "block" if sp and sp[1] - sp[0] > MIN_PER_LINE else "line",
         "repeat": it.get("repeat"),
+        "location": it.get("location") or None,
+        "details": plain_details(it.get("details")) or None,
         "source": "local",
     }
 
@@ -199,7 +234,7 @@ class AgendaService:
                 "important": s["important"], "done": 0, "completed_at": None,
                 "position": self._position(s["start_time"]) if s["start_time"] else 0,
                 "created_at": s["created_at"], "updated_at": s["updated_at"], "deleted_at": None,
-                "series_id": s["id"], "series_date": iso}
+                "series_id": s["id"], "series_date": iso, "location": s["location"], "details": s["details"]}
 
     def _virtuals(self, first: date, last: date) -> list[dict]:
         """Os dias de série ainda não tocados entre first e last."""
@@ -296,7 +331,7 @@ class AgendaService:
         it = {"id": "g:" + e["uid"], "kind": "google", "source": "google", "readonly": True,
               "date": iso, "title": e["summary"], "important": 0, "done": 0, "created_at": "",
               "series_id": None, "repeat": None, "calendar": e.get("calendar"), "color": e.get("color"),
-              "location": e.get("location"), "link": e.get("html_link"),
+              "location": e.get("location"), "details": e.get("details"), "link": e.get("html_link"),
               "recurring_id": e.get("recurring_id"), "all_day": bool(e["all_day"]),
               "real_start": None if e["all_day"] else s[11:16],
               "real_end": None if e["all_day"] else en[11:16],
@@ -481,7 +516,8 @@ class AgendaService:
         return None if end_pm - start_pm == MIN_PER_LINE else clock(end_pm)
 
     def add(self, iso: str, text: str, start: str | None = None, end: str | None = None,
-            important: bool = False, default_start: str | None = None) -> str:
+            important: bool = False, default_start: str | None = None,
+            location: str | None = None, details: str | None = None) -> str:
         """Cria uma tarefa. O horário vem de start/end, ou do começo do texto
         ("13:00-14:30 Reunião"), ou de default_start (a linha onde se escreveu)."""
         text = (text or "").strip()
@@ -507,10 +543,25 @@ class AgendaService:
             if e is None or e <= s:
                 raise AgendaError(f"O fim ({end}) precisa ser depois do início ({start}).")
             end = self._end_field(s, e)
-        if len(text) > 120:
-            raise AgendaError("Texto longo demais (máximo 120 caracteres, como na agenda).")
+        if len(text) > MAX_TITLE:
+            raise AgendaError(f"Texto longo demais (máximo {MAX_TITLE} caracteres, como na agenda). "
+                              "O resto cabe em detalhes.")
         return self.repo.create("task", iso, start, text, important=important,
-                                position=self._position(start), end_time=end)
+                                position=self._position(start), end_time=end,
+                                location=self._info("location", location or ""),
+                                details=self._info("details", details or ""))
+
+    @staticmethod
+    def _info(field: str, text: str) -> str:
+        """Local (uma linha) ou detalhes, conferidos e prontos para gravar."""
+        text = str(text or "").replace("\r\n", "\n").strip()
+        if field == "location":
+            text = " ".join(text.split())
+        limit = MAX_LOCATION if field == "location" else MAX_DETAILS
+        if len(text) > limit:
+            raise AgendaError(f"{'Local longo' if field == 'location' else 'Detalhes longos'} demais "
+                              f"(máximo {limit} caracteres).")
+        return text
 
     # ---- dias de série -------------------------------------------------
     @staticmethod
@@ -528,7 +579,8 @@ class AgendaService:
         new = self.repo.create("task", it["date"], it["start_time"], it["title"],
                                important=bool(it["important"]), position=it["position"],
                                end_time=it["end_time"], series_id=it["series_id"],
-                               series_date=it["series_date"], created_at=it["created_at"])
+                               series_date=it["series_date"], created_at=it["created_at"],
+                               location=it["location"], details=it["details"])
         self.renamed[item_id] = new
         return new
 
@@ -571,13 +623,15 @@ class AgendaService:
         d = date.fromisoformat(it["series_date"])
         sid = self._split_at(srow, d)
         tmpl = self.repo.get_series(sid)
-        groups = [("title",), ("important",), ("start_time", "end_time")]
+        groups = [("title",), ("important",), ("start_time", "end_time"), ("location",), ("details",)]
+        # local e detalhes: nunca escrito (NULL) e vazio são a mesma coisa
+        same = lambda a, b, k: (a[k] or "") == (b[k] or "") if k in ("location", "details") else a[k] == b[k]  # noqa: E731
         for ex in self.repo.series_items(sid, include_deleted=False):
             upd = {}
             for g in groups:
                 if not all(k in changes for k in g):
                     continue
-                if ex["series_date"] == it["series_date"] or all(ex[k] == tmpl[k] for k in g):
+                if ex["series_date"] == it["series_date"] or all(same(ex, tmpl, k) for k in g):
                     upd.update({k: changes[k] for k in g})
             if upd:
                 self._apply(ex["id"], upd)
@@ -631,6 +685,7 @@ class AgendaService:
             r = self._normalize(rule, d)
             sid = self.repo.create_series(title=it["title"], start_time=it["start_time"],
                                           end_time=it["end_time"], important=it["important"],
+                                          location=it["location"], details=it["details"],
                                           created_at=it["created_at"], **self._rule_fields(r))
             self.repo.update(it["id"], series_id=sid, series_date=it["date"])
             return sid
@@ -702,8 +757,9 @@ class AgendaService:
 
     def update(self, item_id: str, *, title: str | None = None, iso: str | None = None,
                start: str | None = None, end=_UNSET, important: bool | None = None,
-               done: bool | None = None, scope: str = "day") -> None:
-        """Muda só o que for dado. start sozinho move e mantém a duração; end ""
+               done: bool | None = None, location: str | None = None, details: str | None = None,
+               scope: str = "day") -> None:
+        """Muda só o que for dado ("" em location ou details apaga). start sozinho move e mantém a duração; end ""
         ou None volta a meia hora. scope="following": este dia e os próximos da série
         (data e concluída valem só para um dia)."""
         self._writable(item_id)
@@ -714,8 +770,8 @@ class AgendaService:
             title = title.strip()
             if not title:
                 raise AgendaError("O texto não pode ficar vazio (para apagar, use delete).")
-            if len(title) > 120:
-                raise AgendaError("Texto longo demais (máximo 120 caracteres).")
+            if len(title) > MAX_TITLE:
+                raise AgendaError(f"Texto longo demais (máximo {MAX_TITLE} caracteres). O resto cabe em detalhes.")
             fields["title"] = title
         if start is not None or end is not _UNSET:
             old = span(it["start_time"], it["end_time"]) or (0, MIN_PER_LINE)
@@ -734,6 +790,14 @@ class AgendaService:
             fields.update(start_time=clock(s), end_time=self._end_field(s, e))
         if important is not None:
             fields["important"] = bool(important)
+        if location is not None:
+            location = self._info("location", location)
+            if location != (it["location"] or ""):
+                fields["location"] = location
+        if details is not None:
+            details = self._info("details", details)
+            if details != plain_details(it["details"]):     # igual: fica a formatação do Google
+                fields["details"] = details
         if scope == "following" and it.get("series_id"):
             if iso is not None or done is not None:
                 raise AgendaError("Mudar a data ou concluir vale só para um dia (scope day).")
@@ -807,6 +871,6 @@ class AgendaService:
         return len(items)
 
 
-__all__ = ["AgendaError", "AgendaService", "parse_date", "parse_clock", "task_view",
+__all__ = ["AgendaError", "AgendaService", "parse_date", "parse_clock", "task_view", "plain_details",
            "SCOPES", "virtual_id", "parse_virtual", "series_rule",
            "LINE_COUNT", "is_block"]

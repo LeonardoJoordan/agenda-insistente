@@ -73,5 +73,31 @@ class CalendarDayMigration(unittest.TestCase):
         cx.close()
 
 
+class DetailsMigration(unittest.TestCase):
+    """Migração 10: local e detalhes. O que já está no Google é lido de novo por inteiro."""
+
+    def test_forces_a_full_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "a.db")
+            cx = sqlite3.connect(path)
+            for target, script in data.MIGRATIONS:
+                if target <= 9 and not script.startswith("_m"):
+                    cx.executescript(script)
+            cx.execute("PRAGMA user_version = 9")
+            now = "2026-12-15T00:00:00+00:00"
+            cx.execute("INSERT INTO items (id, kind, date, start_time, title, created_at, updated_at, g_id,"
+                       " g_etag, g_rev, g_pushed) VALUES ('a', 'task', '2026-12-16', '07:00', 'a', ?, ?,"
+                       " 'ev1', '\"1\"', 3, 3)", (now, now))
+            cx.execute("INSERT INTO gsync_meta VALUES ('sync_token', 't'), ('own_calendar', 'c')")
+            cx.commit(); cx.close()
+            repo = Repository(path)
+            a = repo.get("a")
+            # NULL (nunca lido), não '': um NULL não é enviado, e não apaga o que há no Google
+            self.assertEqual((a["location"], a["details"], a["g_etag"], a["g_rev"], a["g_pushed"]),
+                             (None, None, None, 3, 3))
+            self.assertEqual((repo.g_meta("sync_token"), repo.g_meta("own_calendar")), (None, "c"))
+            repo.cx.close()
+
+
 if __name__ == "__main__":
     unittest.main()

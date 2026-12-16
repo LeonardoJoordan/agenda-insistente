@@ -29,7 +29,7 @@ computador, para:
 - **ler** as agendas da conta e os eventos das que você escolher (escopo
   `calendar.readonly`), e mostrá-los na agenda;
 - **criar e manter** uma agenda chamada "Agenda Insistente" na sua conta, com as suas
-  tarefas, para que elas apareçam nos seus outros computadores e no celular (escopo
+  tarefas (texto, horário, local e detalhes), para que elas apareçam nos seus outros computadores e no celular (escopo
   `calendar.app.created`, que só dá acesso às agendas criadas pelo próprio programa).
 
 Os dados do Google ficam no seu computador e na sua conta Google. Eles não são vendidos, não

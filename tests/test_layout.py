@@ -167,7 +167,19 @@ class OneLinePerHour(unittest.TestCase):
         # desde a 1.1.0 a pauta rola: o antigo "automático" (0) vale 2
         self.assertEqual(lines_per_hour(0), 2)
         self.assertEqual(lines_per_hour(2), 2)
-        self.assertEqual(lines_per_hour(1), 1)
+        self.assertEqual([lines_per_hour(n) for n in (1, 3, 4, 5)], [1, 3, 4, 2])
+
+    def test_three_and_four_lines(self):
+        # a linha (20 ou 15 min) é menor que a meia hora: até 30 min segue sendo tarefa de linha
+        day = [task(1, "07:00"), task(2, "07:15"), task(3, "07:45", "08:15"), task(4, "09:00", "09:45")]
+        for mpl, at in ((20, [3, 3, 5]), (15, [4, 5, 7])):
+            lines, blocks = layout_day(day, mpl=mpl)
+            self.assertEqual(len(lines), 18 * 60 // mpl)
+            where = [i for i, ln in enumerate(lines) for _ in ln["entries"]]
+            self.assertEqual(where, at, mpl)
+            self.assertEqual([(b["item"]["id"], b["start"], b["end"]) for b in blocks], [("4", 540, 585)])
+        self.assertEqual([ln["ncols"] for ln in lines[4:8]], [1, 1, 1, 1])     # uma linha cada: sem dividir
+        self.assertEqual(time_range_label("07:00", "07:30", 15), "07:00")
 
 
 class ThemeFontSize(unittest.TestCase):

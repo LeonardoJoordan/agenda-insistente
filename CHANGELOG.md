@@ -1,5 +1,35 @@
 # Mudanças
 
+## 1.3.0 (16/12/2026)
+
+- **Ficha da tarefa:** clicar numa tarefa, num bloco ou num evento do Google cola um post-it
+  por cima das "Próximas tarefas", com tudo o que se faz com ela: horário, data (abre o mês),
+  texto inteiro, concluir, destacar, repetir e apagar. Sai com Esc, com o ×, clicando fora ou
+  sozinho, depois de 2 minutos sem uso (em Preferências → Agenda: 30 s, 1, 2, 5 ou 10 min).
+- **Local e detalhes:** dois campos novos em cada tarefa. Vão para o Google Agenda (local e
+  descrição), então aparecem nos outros computadores e no celular. Nos eventos das outras
+  agendas do Google, a ficha também mostra a descrição.
+- **Linhas limpas:** a ✱, a borracha, o ↻, a lupa e a alça "=" saíram das linhas e dos blocos.
+  Ficaram a caixa, o horário e o texto; o ↻ é só um sinal nas tarefas que repetem. Destacar
+  continua na ficha, no botão direito e no Ctrl+I.
+- **Arrastar pelo meio move, pela borda estica**, nas linhas e nos blocos: perto da borda de
+  cima ou de baixo o cursor muda, e puxar altera só o início ou só o fim. Uma tarefa de linha
+  esticada vira bloco.
+- **Tarefa destacada:** a ficha ganha o marca-texto em volta, como os blocos.
+- **Botão direito** numa tarefa: um menu com as mesmas ações, cada uma com o seu símbolo,
+  ao lado do mouse.
+- **Links:** um endereço da web no texto, no local ou nos detalhes aparece sublinhado, e um
+  clique abre o navegador (no campo em edição, Ctrl+clique). Com o mouse em cima, a dica diz
+  para qual site ele vai. O texto de uma tarefa passou de 120 para até 500 caracteres, para
+  um link colado não ficar cortado.
+- **Linha da hora atual:** uma pincelada clara, por baixo da pauta e do texto, mostra em que
+  ponto do dia estamos e anda sozinha, de pixel em pixel. Ao abrir a janela, a agenda volta
+  para hoje e mostra essa linha perto do alto, com o que ainda vem embaixo.
+- **Linhas por hora:** agora de 1 a 4 (uma linha a cada 60, 30, 20 ou 15 minutos).
+- Tarefa que repete: na ficha, a escolha "só este dia / este e os próximos" fica no alto e vale
+  para tudo o que se muda ali, sem uma pergunta a cada mudança.
+- Linha de comando e MCP: `--local` e `--detalhes` em `nova` e `editar`; `ver` mostra os dois.
+
 ## 1.2.0 (15/12/2026)
 
 - Arrastar qualquer tarefa, também as de uma linha: apertar no texto (ou no horário) e

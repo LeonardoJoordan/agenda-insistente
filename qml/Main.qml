@@ -34,11 +34,12 @@ Window {
         DailyPage {
             id: agendaPage; objectName: "agendaPage"; x: 70; y: 30; width: 690; height: 945
             veil: win.veiled ? 1 : 0     // véu branco: esmaece sem ficar transparente
-            interactive: !win.veiled && !scopeAsk.shown && !taskDrag.dragging
+            interactive: !win.veiled && !scopeAsk.shown && !taskDrag.dragging && !taskMenu.shown
+                         && !resizing
             Behavior on veil { NumberAnimation { duration: theme.zoom.fadeMs } }
-            onZoomRequested: (id) => zoom.open(id)
+            onCardRequested: (id) => taskCard.open(id)
+            onMenuRequested: (id, item, x, y) => taskMenu.open(id, item, x, y)
             onTimeEditRequested: (id, anchor, sc) => timeEdit.open(id, anchor, sc)
-            onRepeatRequested: (id) => repeatNote.open(id)
             onPendingRequested: pending.open()
             onFlagVisibleChanged: win.updateMask()
         }
@@ -52,6 +53,21 @@ Window {
             pitch: agendaPage.pitch      // mesma pauta da agenda
             veil: win.veiled ? 1 : 0     // véu branco: esmaece sem ficar transparente
             Behavior on veil { NumberAnimation { duration: theme.zoom.fadeMs } }
+        }
+
+        // ficha da tarefa clicada, colada por cima das "Próximas tarefas"
+        TaskCard {
+            id: taskCard
+            objectName: "taskCard"
+            anchors.fill: parent
+            page: agendaPage
+            calendar: calendarNote
+            over: upcomingNote
+            veil: win.veiled ? 1 : 0
+            Behavior on veil { NumberAnimation { duration: theme.zoom.fadeMs } }
+            onShownChanged: win.updateMask()
+            onPlaced: win.updateMask()
+            onRepeatRequested: (id) => repeatNote.open(id)
         }
 
         // ajuste de horário no lugar (clique no horário de uma tarefa)
@@ -70,15 +86,7 @@ Window {
             onShownChanged: win.updateMask()
         }
 
-        // post-it da lupa: por cima de tudo, no centro do app
-        ZoomNote {
-            id: zoom
-            objectName: "zoom"
-            anchors.fill: parent
-            onShownChanged: win.updateMask()
-        }
-
-        // post-it "Repetir" (↻ de uma tarefa)
+        // post-it "Repetir" (pela ficha ou pelo botão direito)
         RepeatNote {
             id: repeatNote
             objectName: "repeatNote"
@@ -96,8 +104,19 @@ Window {
             onPhaseChanged: win.updateMask()
         }
 
+        // botão direito numa tarefa: as ações da ficha ao lado do mouse
+        TaskMenu {
+            id: taskMenu
+            objectName: "taskMenu"
+            anchors.fill: parent
+            page: agendaPage
+            sheet: taskCard
+            onShownChanged: win.updateMask()
+            onRepeatRequested: (id) => repeatNote.open(id)
+        }
+
         // "só este dia / este e os próximos": antes de editar uma tarefa que repete.
-        // Por cima de tudo (pode abrir sobre o post-it da lupa); qualquer componente
+        // Por cima de tudo; qualquer componente
         // da janela chama scopeAsk.ask(…).
         ScopeAsk {
             id: scopeAsk
@@ -116,7 +135,7 @@ Window {
             onPlaced: win.updateMask()
         }
 
-        // "Apagar esta tarefa?": a borracha da linha ou do bloco chama eraseAsk.ask(…)
+        // "Apagar esta tarefa?": a ficha, o botão direito e o Delete chamam eraseAsk.ask(…)
         EraseAsk {
             id: eraseAsk
             objectName: "eraseAsk"
@@ -144,8 +163,8 @@ Window {
     }
     // trocar de janela (clicar fora do app) fecha o post-it; a cutucada não (ela pode ter
     // aparecido sem foco) nem o "Ei! Espera aí" (uma decisão que a pessoa ainda vai tomar)
-    onActiveChanged: if (!active) { if (taskDrag.dragging) taskDrag.abort(); scopeAsk.cancel(); eraseAsk.close(); zoom.close(); timeEdit.close(true); pending.close(); repeatNote.close() }
-    readonly property bool veiled: zoom.shown || timeEdit.shown || pending.shown || repeatNote.shown
+    onActiveChanged: if (!active) { if (taskDrag.dragging) taskDrag.abort(); scopeAsk.cancel(); eraseAsk.close(); taskMenu.close(); taskCard.commit(); timeEdit.close(true); pending.close(); repeatNote.close() }
+    readonly property bool veiled: timeEdit.shown || pending.shown || repeatNote.shown
                                    || eraseAsk.shown || nudge.shown || neverAsk.shown
 
     // A máscara define onde a janela existe: fora das folhas, o clique
@@ -156,7 +175,8 @@ Window {
         var rects = []
         // aberto, o post-it entra na máscara: ele fica em parte sobre o vão entre as folhas
         var sheets = [agendaPage, calendarNote, upcomingNote]
-        if (zoom.shown) sheets.push(zoom.note)
+        if (taskCard.shown) sheets.push(taskCard.note)
+        if (taskMenu.shown) sheets.push(taskMenu.card)
         if (timeEdit.shown) sheets.push(timeEdit.card)
         if (pending.shown) sheets.push(pending.note)
         if (repeatNote.shown) sheets.push(repeatNote.note)

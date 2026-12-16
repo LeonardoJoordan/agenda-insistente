@@ -9,6 +9,7 @@ Correspondência:
     série (repetição)      evento repetido com RRULE (agenda/rrule.py)
     dia mexido da série    exceção daquele dia (instância alterada ou cancelada)
     importante (✱)         cor "Banana" (amarelo); pintar de amarelo no celular também marca
+    local / detalhes       location / description (um campo nunca lido aqui, NULL, não é enviado)
     concluída              extendedProperties.private.agendaDone = "1" (o celular não mostra)
 Repetição que a agenda não sabe refazer (criada no celular): série freq "dates" com os
 dias que o Google calcula; aqui só se muda um dia de cada vez.
@@ -30,7 +31,7 @@ from . import gcal, rrule
 from .data import now_utc
 from .layout import span
 from .recurrence import next_on_or_after, normalize
-from .service import AgendaService, series_rule
+from .service import MAX_TITLE, AgendaService, series_rule
 
 OWN_NAME = "Agenda Insistente"
 OWN_MARK = "agenda-insistente/v1"          # na descrição: é assim que o 2º computador a acha
@@ -70,7 +71,8 @@ def real_start(page_iso: str, hhmm: str) -> datetime:
 
 
 def event_body(title: str, page_iso: str, start_time: str, end_time: str | None,
-               important: bool, done: bool) -> dict:
+               important: bool, done: bool, location: str | None = None,
+               details: str | None = None) -> dict:
     s_pm, e_pm = span(start_time, end_time)
     s = real_start(page_iso, start_time)
     e = s + timedelta(minutes=e_pm - s_pm)          # fim "00:00" = meia-noite do fim do dia
@@ -80,6 +82,10 @@ def event_body(title: str, page_iso: str, start_time: str, end_time: str | None,
             "extendedProperties": {"private": {DONE_KEY: "1" if done else "0"}}}
     if important:
         body["colorId"] = IMPORTANT_COLOR
+    if location is not None:            # None: nunca lido nem escrito aqui; "" apaga lá
+        body["location"] = location
+    if details is not None:
+        body["description"] = details
     return body
 
 
@@ -223,9 +229,10 @@ class TwoWay:
         was_done = bool(row and row["done"])
         return {"date": pd, "start_time": st, "end_time": et,
                 "position": AgendaService._position(st),
-                "title": (e.get("summary") or "(sem título)").strip()[:120] or "(sem título)",
+                "title": (e.get("summary") or "(sem título)").strip()[:MAX_TITLE] or "(sem título)",
                 "important": int(e.get("colorId") == IMPORTANT_COLOR), "done": int(done),
                 "completed_at": (row["completed_at"] if was_done else now_utc()) if done else None,
+                "location": e.get("location") or "", "details": e.get("description") or "",
                 "deleted_at": None}
 
     def _apply_single(self, e: dict) -> None:
@@ -259,8 +266,9 @@ class TwoWay:
             return
         pd, st, et = slot
         dtstart = gcal._local(e["start"]["dateTime"])
-        fields = {"title": (e.get("summary") or "(sem título)").strip()[:120] or "(sem título)",
+        fields = {"title": (e.get("summary") or "(sem título)").strip()[:MAX_TITLE] or "(sem título)",
                   "start_time": st, "end_time": et, "important": int(e.get("colorId") == IMPORTANT_COLOR),
+                  "location": e.get("location") or "", "details": e.get("description") or "",
                   "deleted_at": None}
         rule = rrule.from_rrule(e.get("recurrence") or [], dtstart, gcal.TZ)
         if rule is not None:
@@ -317,7 +325,8 @@ class TwoWay:
         srow = self.repo.g_series_any(sid)
         f = {"date": day, "start_time": srow["start_time"], "end_time": srow["end_time"],
              "position": AgendaService._position(srow["start_time"]), "title": srow["title"],
-             "important": srow["important"], "series_id": sid, "series_date": day, "deleted_at": now_utc()}
+             "important": srow["important"], "location": srow["location"], "details": srow["details"],
+             "series_id": sid, "series_date": day, "deleted_at": now_utc()}
         links = {"g_parent": srow["g_id"]}
         if gid:
             links.update(g_id=gid, g_etag=etag)
@@ -415,11 +424,12 @@ class TwoWay:
             return
         shift = 1 if s["start_time"] < f"{gcal.PAGE_START_H:02d}:00" else 0
         body = event_body(s["title"], first.isoformat(), s["start_time"], s["end_time"],
-                          bool(s["important"]), False)
+                          bool(s["important"]), False, s["location"], s["details"])
         body["recurrence"] = [rrule.to_rrule(dict(rule, start=first), shift, gcal.TZ)]
         ev = self._upsert(own, s["g_id"] or gid_of(s["id"]), body, bool(s["important"]),
                           existing=bool(s["g_id"]))
         self.repo.g_mark_series(s["id"], rev, g_id=ev["id"], g_etag=ev.get("etag"))
+        self.repo.g_learn("series", s["id"], ev)
 
     def _find_instance(self, own: str, parent: str, day: str) -> str | None:
         d = date.fromisoformat(day)
@@ -461,7 +471,7 @@ class TwoWay:
                 self.repo.g_mark_item(it["id"], rev)
                 return
             body = event_body(it["title"], it["date"], it["start_time"], it["end_time"],
-                              bool(it["important"]), bool(it["done"]))
+                              bool(it["important"]), bool(it["done"]), it["location"], it["details"])
             try:
                 ev = self.api.patch_event(own, iid, body)
             except gcal.ApiError as e:
@@ -475,6 +485,7 @@ class TwoWay:
                 full.pop("colorId", None)
                 ev = self.api.update_event(own, iid, full)
             self.repo.g_mark_item(it["id"], rev, g_id=ev["id"], g_parent=parent, g_etag=ev.get("etag"))
+            self.repo.g_learn("items", it["id"], ev)
             return
         if it["deleted_at"]:
             if gid:
@@ -485,9 +496,10 @@ class TwoWay:
             self.repo.g_mark_item(it["id"], rev)     # sem horário não vai (fora da v1)
             return
         body = event_body(it["title"], it["date"], it["start_time"], it["end_time"],
-                          bool(it["important"]), bool(it["done"]))
+                          bool(it["important"]), bool(it["done"]), it["location"], it["details"])
         ev = self._upsert(own, gid or gid_of(it["id"]), body, bool(it["important"]), existing=bool(gid))
         self.repo.g_mark_item(it["id"], rev, g_id=ev["id"], g_parent=None, g_etag=ev.get("etag"))
+        self.repo.g_learn("items", it["id"], ev)
 
 
 # ---------------------------------------------------------------- o ciclo inteiro

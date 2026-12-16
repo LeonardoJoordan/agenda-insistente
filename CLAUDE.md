@@ -93,6 +93,66 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
   (`sourceGone`). Testes: `tests/test_drag.py` → `drag_check.py` (mouse simulado na janela
   offscreen; `DRAG_SHOTS=<pasta>` grava fotos). **Falta testar com mouse de verdade**,
   inclusive a troca da máscara no Windows.
+- **Ficha da tarefa e linhas limpas (2026-12-16, ideia do usuário).** Havia função demais nas
+  linhas e pouco espaço. `TaskCard.qml` (tokens `card`): post-it **colado por cima** do bilhete
+  "Próximas tarefas" (o usuário não quis que ele fosse substituído), sem véu e sem bloquear:
+  clicar em outra tarefa troca a ficha de dono. Um clique numa tarefa, bloco, evento do Google
+  ou post-it de dia inteiro abre (`agendaPage.selectTask` → `cardRequested`). Tem horário
+  (`TimeRange`), data (clique → `MiniMonth`, também usado nas pendentes), caixa, texto inteiro,
+  **local** e **detalhes** sobre a pauta, e embaixo destacar, repetir e, longe, apagar. Some com
+  Esc, ×, clique fora (`graceMs` de espera, para trocar de tarefa sem piscar o bilhete de baixo)
+  ou sozinha (preferência `cardIdleSec`: 30 s, 1, 2, 5 ou 10 min; padrão 2, na aba Agenda), gravando o que estiver escrito. Cada
+  campo grava ao perder o foco; texto vazio **não** apaga a tarefa. Série: em vez da pergunta a
+  cada mudança, "alterar: só este dia / este e os próximos" no alto vale para a ficha toda (na
+  folha a `ScopeAsk` continua). Com um campo dela em edição (`taskCard.typing`), os atalhos da
+  seleção não valem. **Nas linhas e blocos sobraram** caixa, horário e texto; ↻ só como sinal.
+  **Removidos:** borracha, ↻ clicável, lupa (e o `ZoomNote.qml`), ✱ e a alça "=" (estes dois
+  depois, a pedido do usuário: a ✱ já está na ficha, no botão direito e no Ctrl+I): o que as
+  outras decisões dizem deles nas linhas é histórico. **Destacada, a ficha ganha a moldura de
+  marca-texto** dos blocos (`MarkerFrame`, tokens `card.marker*`; pedido do usuário). `TaskMenu.qml` (com um
+  símbolo na frente de cada ação, pedido do usuário: imagem se acha mais rápido que texto;
+  caixa e ✱ mostram como a tarefa vai ficar; `InkGlyph` "pencil" e "calendar", tokens `glyph`): botão direito
+  numa tarefa, as mesmas ações ao lado do mouse (Google: só abre a ficha). Testes:
+  `tests/test_card.py` → `card_check.py` (`CARD_SHOTS=<pasta>` grava fotos). Foto: `--note
+  ficha|menu`. **Falta testar com mouse de verdade.**
+- **Pelo meio move, pela borda estica (2026-12-16, pedido do usuário; substituiu a alça "=").**
+  Vale na linha (`TaskEditor.pull`: texto e horário, faixa `layout.lineEdge`) e no bloco
+  (`BlockCard.EdgeGrip`, faixa `layout.gripReach`, no máximo 1/4 da altura). O cursor é o
+  único aviso: mão aberta (mover), ↕ (esticar), dedo (horário), mão fechada (movendo); o
+  usuário fez questão dele. **Nunca pôr uma MouseArea por cima da linha ou do bloco:** mesmo só
+  com o botão direito ela impõe a seta comum (foi o que sumiu com os cursores; agora é
+  `TapHandler`). Durante o gesto, quem dá o cursor é a camada do `TaskDrag`. Apertar na borda ainda não decide nada: puxar na vertical (`layout.edgeStart`)
+  estica, puxar para o lado move (é como se chega ao calendário), sem puxar é um clique
+  (seleciona; dois editam). Consequência: mover na vertical exige pegar no miolo. A linha só
+  cresce; encolher é no bloco ou na ficha. `agendaPage.resizing` = quem está sendo esticado
+  (a ficha espera para fechar, como no arrasto).
+- **Linha da hora atual (2026-12-16, pedido do usuário).** `NowStroke` (tokens `now`), 1º filho do
+  `scroller`: entre o papel e a pauta, nunca por cima de nada (pedido dele), uma passada só. Aguada do vermelho do
+  "hoje" (círculo do calendário, número do dia). **O relógio dela (`nowTimer`) é adaptativo:**
+  acorda a cada pixel da tela que a linha tem a andar (60000 ÷ px por minuto), entre 5 s e 1 min;
+  na tela padrão 1 px leva ~90 s, então atualizar a cada segundo seria trabalho à toa. Anda em
+  pixels inteiros, só movendo o item (pintado uma vez). Para em outro dia, nas preferências e com
+  a janela escondida. **Abrir a janela mostra sempre o agora** (`DailyPage.arrive`, pedido dele):
+  volta para hoje (salvo com um texto pela metade) e deixa a linha a 25% do topo
+  (`now.fromTop`; ele fala em "75% de altura"), se a pauta rolar. Fora da faixa do dia, não aparece. `--clock HH:MM` (com `--snapshot`) e
+  `agendaPage.fakeMinute` fingem a hora. Testes: `tests/test_now.py` → `now_check.py`.
+- **Links (2026-12-16, pedido do usuário).** `agenda/links.py` (puro, `tests/test_links.py`)
+  acha os endereços; posições em UTF-16, como o QML. **Só http/https abrem** (`safe_url`, em
+  `controller.openLink`): o texto pode vir de um convite de outra pessoa. A dica mostra o site de
+  verdade. Na linha e no bloco: `LinkedText` por cima do campo (pedaços em PlainText) e `LinkSpot`
+  na MouseArea que já existe; clique no link abre e não seleciona, arrastar por ele continua
+  movendo. Na ficha: `LinkInk` (QSyntaxHighlighter, pinta sem mudar o texto); em edição, só com
+  Ctrl. Nos bilhetes "Próximas" e pendentes o link é só texto. `plain_details` guarda o endereço
+  de `<a href>` ("aqui (https://…)"). `MAX_TITLE` 120 → 500 (link colado era cortado em
+  silêncio); um computador ainda na 1.2.0 mostra só os 120 primeiros.
+- **Local e detalhes (2026-12-16).** Colunas `location` e `details` em items e series (migração
+  10), até 300 e 8000 caracteres; no Google, `location` e `description`. **NULL = nunca lido nem
+  escrito aqui e não é enviado** (`event_body`), senão a atualização apagaria o que foi escrito no
+  celular antes dela; "" apaga lá. Por isso a migração 10 também tira o syncToken e os etags: a
+  próxima sincronização lê tudo de novo; `g_learn` guarda o que o envio devolve. O banco guarda a
+  descrição como veio (o Google usa HTML); `service.plain_details` a mostra como texto, e a
+  formatação só se perde se o texto for mudado aqui. Não verificado no Google real: se
+  `description: ""` no patch apaga o campo, e como o celular mostra as quebras de linha.
 - **Um clique seleciona, dois editam (2026-12-15, pedido do usuário: abrir a edição num
   clique só incomodava).** `DailyPage.selectedId` guarda só o id (gravar recria os delegados;
   `onDayChanged` segue o id novo da série); `LineEntry`/`BlockCard` têm `selected` e
@@ -131,7 +191,7 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
   dia também. Com tarefa escrita ao lado, o bloco fica na metade pela regra normal de
   sobreposição. Só aparece no bloco sozinho, de largura inteira. Rejeitados: clique no corpo criar
   tarefa (ambíguo com editar) e bloco sempre estreito (desperdiça espaço).
-- **Lupa e post-it (2026-12-11, ideia do usuário).** Texto que não cabe (linha ou título de
+- **Lupa e post-it (2026-12-11, ideia do usuário; substituídos pela ficha em 2026-12-16).** Texto que não cabe (linha ou título de
   bloco), fora da edição, termina em "…" (um `Text` com elide por cima do `TextInput`
   transparente, que continua recebendo o clique) seguido de uma lupa (`InkGlyph "loupe"`).
   A lupa abre `ZoomNote.qml` no centro do canvas, **no mesmo padrão do bilhete "Próximas
@@ -153,7 +213,7 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
   PaperSheet, por cima do conteúdo) + propriedade `veil` dos InkItem (espiral, fitas; pinta com
   CompositionMode_SourceAtop). Sem shader, para funcionar também com `--software`. Tokens em
   `zoom`. Aberto, o post-it entra na máscara.
-- **Borracha para apagar (2026-12-12, pedido do usuário; o × perto da ✱ foi descartado
+- **Borracha para apagar (2026-12-12; desde 2026-12-16 só na ficha) (pedido do usuário; o × perto da ✱ foi descartado
   por ele como perigoso e apertado).** `InkGlyph "eraser"` (borracha na diagonal, ponta com
   aguada `erase.tipColor`, farelos), no **fim da linha, com um vão de ~2 ícones vazios
   antes da ✱** (`erase.iconGap` 40; pedido do usuário: colada na ✱ não ficou bom, e o vão
@@ -310,7 +370,9 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
   `prefs.dayStart`–`dayEnd` (padrão 6–24; de 0 a 24, mínimo 6 h, `prefs.day_view`); o que
   cai fora vai para a 1ª ou a última linha com `off` (marca-texto vermelho), e o bloco
   cortado pela faixa fica `off` (sem arrasto nem alças). **Linhas por hora**
-  (`prefs.linesPerHour`: 1 ou 2; 0, o antigo "automático", vale 2 desde a 1.1.0).
+  (`prefs.linesPerHour`: 1 a 4 desde 2026-12-16; 0, o antigo "automático", vale 2). Com 3 ou 4 a
+  linha (20/15 min) é menor que a tarefa sem fim: **até 30 min continua sendo tarefa de linha**
+  (`layout.line_limit`, `agenda.lineLimit`), na linha do início; senão toda tarefa viraria bloco.
   **Letra e rolagem (1.1.0, pedido do usuário; substituiu o "automático", que passava a 1
   linha por hora em tela pequena):** `prefs.fontSize` (12–24, padrão 14 = `type.baseSize`;
   Preferências → Aparência) reescala os tokens de `theme type.scaled` (letra, horas, caixa,
@@ -326,7 +388,7 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
   na tela, 8:30 → das 6 às 16). Com 14, a tela é igual à de antes. O Google: evento que passa da meia-noite vira um pedaço por dia, `off`; 24 h ou
   mais vira post-it de dia inteiro. `rrule.PAGE_BOUNDARY_H = 0` (o deslocamento de dia ficou,
   sempre zero). Lembretes: o momento é data + hora, sem ajuste.
-- **Importante:** marca ✱ na linha (clique ou Ctrl+I) e passa marca-texto (`InkMarker`) sobre o
+- **Importante:** "destacar" na ficha, no botão direito ou Ctrl+I (sem ✱ na linha) passa marca-texto (`InkMarker`) sobre o
   texto. As "Próximas tarefas" mostram as não concluídas **a partir de amanhã** (importantes ou
   todas), até o número de linhas que cabem no bilhete (~20; era 6 até 2026-12-11). No modo
   "todas", as importantes ganham marca-texto. Tarefas do próprio dia não entram na lista.
@@ -478,8 +540,8 @@ A barra de título com botões de macOS e Windows ao mesmo tempo era artefato do
   `google-desconectar` (só CLI: `Command.mcp=False`). Testes: `tests/test_rrule.py` (dias da
   agenda × expansor RRULE independente) e `tests/test_gtwoway.py` (dois computadores e um
   "celular" sobre `tests/fakegoogle.py`).
-- **Distribuição: 1.0.0-beta.1 (2026-12-12, pedido do usuário); versão atual 1.2.0
-  (2026-12-15; o instalador do Windows dela ainda falta compilar).** Nome **Agenda
+- **Distribuição: 1.0.0-beta.1 (2026-12-12, pedido do usuário); versão atual 1.3.0
+  (2026-12-16; com instalador do Windows e AppImage no release).** Nome **Agenda
   Insistente**, versão em `agenda/__init__.py` (`__version__`, também `--version` no app e
   na CLI e no `serverInfo` do MCP); git local desde então, repositório **privado**
   `LeonardoJoordan/agenda-insistente` até a validação no Windows; **GPL-3.0-only** no padrão
@@ -572,7 +634,7 @@ python3 main.py --demo --software   # sem GPU
 python3 -m unittest discover -s tests   # layout, service, CLI e MCP (banco e AGENDA_HOME temporários)
 ./agendactl -h                          # linha de comando; ./agendactl mcp = servidor MCP
 .venv-build/bin/python build.py [--sem-pacote]   # pacote do sistema atual (docs/COMPILAR.md)
-python3 main.py --snapshot /caminho/shot.png --scale 1.0 [--show-mask] [--date AAAA-MM-DD] [--font-size 12-24] [--settings [aba|apps|google]] [--note cutucada|nunca|desligar]   # renderiza sem tela e sai
+python3 main.py --snapshot /caminho/shot.png --scale 1.0 [--show-mask] [--date AAAA-MM-DD] [--font-size 12-24] [--settings [aba|apps|google]] [--clock HH:MM] [--note cutucada|nunca|desligar|ficha|menu]   # renderiza sem tela e sai
 ```
 
 - Bancos de dados: `~/.local/share/AgendaInsistente/Agenda/` (até a beta.1, `AgendaPrototipo`).
@@ -619,6 +681,7 @@ agenda/gtwoway.py           mão dupla: TwoWay (start/pull/push), cycle (o ciclo
 agenda/rrule.py             regra da agenda ↔ RRULE (to_rrule, from_rrule, parse_exdates)
 agenda/gsync.py             GoogleSync (QObject `google`): estado, ciclos de 2/15 min e envio
                             depois de gravar, numa thread; resolveChoice, cancelConnect
+agenda/links.py             find_links, safe_url: endereços da web nos textos
 agenda/commands.py          COMMANDS: catálogo único (Param/Command) → subcomandos da CLI e
                             ferramentas MCP; Context (svc/prefs preguiçosos, resolve id/prefixo)
 agenda/cli.py               agendactl: argparse gerado de COMMANDS, --db/--demo/--json, "mcp"
@@ -639,7 +702,7 @@ agenda/paperkit/items.py    QQuickPaintedItem registrados como `import PaperKit`
                             PaperSheet, SpiralBinding, Tape, RuledLines, RoughGrid, InkStrike,
                             InkBox, InkStar, InkCorners (seleção), HandCircle, Highlight, Ribbon, InkGlyph, InkArrow,
                             StickyFlag (marcador das pendentes), Scribble (fim de semana e
-                            feriado), StickyNote (post-it de dia inteiro); MarkerScrub (duas passadas de marca-texto);
+                            feriado), StickyNote (post-it de dia inteiro); MarkerFrame (moldura da ficha destacada); NowStroke (hora atual); MarkerScrub (duas passadas de marca-texto);
                             InkGlyph "repeat" = ↻; FolderTabs (abas das preferências)
 agenda/paperkit/theme.py    carrega theme/*.json e as fontes de fonts/
 theme/default.json          tokens: paleta, fontes, traço, sombra, grão, layout
@@ -647,10 +710,11 @@ qml/Main.qml                janela transparente, canvas escalado, máscara, atal
 qml/DailyPage.qml, TaskLine.qml, LineEntry.qml, TaskEditor.qml, BlockCard.qml, CalendarNote.qml, UpcomingNote.qml,
 qml/SettingsPage.qml (preferências, na própria folha; engrenagem em DailyPage),
 qml/AppPicker.qml (lista de programas com prioridade, aberta pelas preferências),
-qml/ZoomNote.qml (post-it da lupa, com o texto inteiro), TimeField.qml (horário ajustável),
+qml/TaskCard.qml (ficha da tarefa, por cima das Próximas), TaskMenu.qml (botão direito),
+qml/MiniMonth.qml (escolher uma data num post-it), TimeField.qml (horário ajustável),
 qml/PendingNote.qml (pendentes de dias anteriores: concluir, excluir, reagendar, em massa),
 qml/TimeRange.qml ("início – fim" ajustável), TimeEditor.qml (ajuste no lugar, ao clicar no horário),
-qml/EraseAsk.qml ("Apagar esta tarefa?", aberto pela borracha),
+qml/EraseAsk.qml ("Apagar esta tarefa?": ficha, botão direito, Delete),
 qml/NudgeNote.qml (cutucada "Psiu!"), NeverAsk.qml ("Quer mesmo que eu pare de te lembrar?" / desinstalar),
 qml/TaskDrag.qml (arrastar tarefa: outro horário na folha, outro dia no calendário),
 qml/PostItJitter.qml (lugar e ângulo sorteados a cada abertura de um post-it),

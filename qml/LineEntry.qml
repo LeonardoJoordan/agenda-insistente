@@ -2,7 +2,7 @@ import QtQuick
 import PaperKit
 
 // Uma tarefa de linha (até uma linha de duração) dentro da sua coluna. Mostra o editor e,
-// enquanto a alça é puxada, o bloco que vai nascer. Quem grava é a TaskLine:
+// enquanto uma borda é puxada, o bloco que vai nascer. Quem grava é a TaskLine:
 // gravar recria este delegado, então ele só avisa (com o id) e a linha cuida do resto.
 Item {
     id: entryItem
@@ -10,7 +10,6 @@ Item {
     property int lineIndex: 0
     property real pxPerMin: 1
     property string seedKey: ""
-    property bool compact: false         // coluna estreita (linha dividida)
     readonly property string itemId: entry.itemId
 
     property bool stretching: false
@@ -50,7 +49,10 @@ Item {
                          function() { taskDrag.cancel() })
     }
     function dragEnd() { moving = false; moveLines = 0 }
-    Component.onDestruction: if (taskDrag) taskDrag.sourceGone(entryItem)
+    Component.onDestruction: {
+        if (taskDrag) taskDrag.sourceGone(entryItem)
+        if (agendaPage && agendaPage.resizing === entryItem) agendaPage.resizing = null
+    }
 
     // scope: tarefa que repete, "day" (só este dia) ou "following" (este e os próximos)
     signal commitText(string itemId, string text, bool editing, string scope)
@@ -58,9 +60,7 @@ Item {
     signal importantRequested(string itemId, bool value, bool editing, string scope)
     signal timesRequested(string itemId, int start, int end, string scope)
     signal moveFocus(int delta)
-    signal zoomRequested(string itemId)
     signal timeEditRequested(string itemId, var anchor, string scope)
-    signal repeatRequested(string itemId)
 
     function focusEditor(scope) { editor.focusEditor(scope) }
     function sync() { editor.syncText() }
@@ -97,7 +97,7 @@ Item {
     InkCorners {
         visible: entryItem.selected && !entryItem.moving && !entryItem.stretching
         x: -theme.layout.blockPad
-        width: entryItem.width + theme.layout.blockPad + theme.select.lineOut   // sem encostar na borracha
+        width: entryItem.width + theme.layout.blockPad + theme.select.lineOut
         height: entryItem.height
         seedKey: entryItem.seedKey + ".select"
     }
@@ -115,13 +115,11 @@ Item {
         timeLabel: entryItem.entry.timeLabel
         extra: entryItem.entry.extra
         stretchable: !entryItem.entry.off     // fora da faixa: o horário se ajusta no clique
-        compactTools: entryItem.compact
         selfSync: false                  // a TaskLine ressincroniza depois de gravar
         seedKey: entryItem.seedKey
         itemId: entryItem.itemId
         recurring: !!entryItem.entry.recurring
         repeatText: entryItem.entry.repeatText || ""
-        repeatable: true
         locked: !!entryItem.entry.readonly
         dotColor: entryItem.entry.color || ""
         timeOff: !!entryItem.entry.off
@@ -131,28 +129,25 @@ Item {
                                                                          !entryItem.entry.important,
                                                                          editor.editing, sc)
         onMoveFocus: (d) => entryItem.moveFocus(d)
-        onZoomRequested: entryItem.zoomRequested(entryItem.itemId)
         onTimeClicked: (anchor, sc) => entryItem.timeEditRequested(entryItem.itemId, anchor, sc)
-        onRepeatRequested: entryItem.repeatRequested(entryItem.itemId)
-        // A alça estica para os dois lados: para baixo estende o fim, para cima o início.
+        // Puxada pela borda, a tarefa só cresce: a de baixo leva o fim, a de cima o início.
         onStretchStarted: {
             entryItem.previewStart = entryItem.entry.startMin
             entryItem.previewEnd = entryItem.entry.endMin
             entryItem.stretching = true
+            agendaPage.resizing = entryItem
         }
-        onStretchMoved: (dy) => {
+        onStretchMoved: (edge, dy) => {
             var step = agenda.snapMinutes
             var m = dy / entryItem.pxPerMin
             var s0 = entryItem.entry.startMin, e0 = entryItem.entry.endMin
-            if (m >= 0) {
-                entryItem.previewStart = s0
+            if (edge > 0)
                 entryItem.previewEnd = Math.max(e0, Math.min(agenda.viewEnd, Math.round((e0 + m) / step) * step))
-            } else {
-                entryItem.previewEnd = e0
+            else
                 entryItem.previewStart = Math.min(s0, Math.max(agenda.viewStart, Math.round((s0 + m) / step) * step))
-            }
         }
         onStretchEnded: {
+            if (agendaPage.resizing === entryItem) agendaPage.resizing = null
             if (!entryItem.stretching) return
             if (entryItem.previewStart === entryItem.entry.startMin && entryItem.previewEnd === entryItem.entry.endMin) {
                 entryItem.stretching = false
@@ -163,5 +158,13 @@ Item {
             editor.needScope(editor, function(sc) { entryItem.timesRequested(id, s0, e0, sc) },
                              function() { entryItem.stretching = false })
         }
+    }
+
+    // botão direito: as ações da ficha, ao lado do mouse. Um TapHandler, e não uma MouseArea
+    // por cima: ela imporia a seta comum e esconderia os cursores de mover (mão) e esticar (↕)
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        gesturePolicy: TapHandler.ReleaseWithinBounds
+        onTapped: (point) => agendaPage.menuFor(entryItem.itemId, entryItem, point.position.x, point.position.y)
     }
 }

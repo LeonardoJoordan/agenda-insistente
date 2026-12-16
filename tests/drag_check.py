@@ -22,12 +22,13 @@ from agenda.data import Repository  # noqa: E402
 from agenda.service import AgendaService  # noqa: E402
 
 DB = str(Path(tmp.name) / "t.db")
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # Windows: → não existe no cp1252
 today = date.today()
 DAY = today.isoformat()
 fails = []
 
 
-def check(name, got, want):
+def check(name, got, want=True):
     ok = got == want
     print(("ok   " if ok else "FALHA"), name, "" if ok else f": {got!r} != {want!r}", flush=True)
     if not ok:
@@ -113,8 +114,47 @@ def script():
                                       g("gridY") + (i // 7 + .5) * g("cellH"))).toPoint()
 
     T = lambda k: svc.task(ids[k])  # noqa: E731
+
+    def refresh():
+        qml_object(win, "agenda").refreshExternal()
+        wait(100)
+
+    gap2 = lambda: wait(QGuiApplication.styleHints().mouseDoubleClickInterval() + 80)  # noqa: E731
     scale = td.width() and page.mapToScene(QPointF(1, 0)).x() - page.mapToScene(QPointF(0, 0)).x()
     pitch = page.property("pitch") * scale
+
+    # 0. o cursor avisa o que dá para fazer: mão aberta = mover, ↕ = esticar
+    def cursor(p=None):
+        if p is not None:
+            QTest.mouseMove(win, p - QPoint(2, 0)); wait(20)
+            QTest.mouseMove(win, p); wait(30)
+        return win.cursor().shape()
+
+    HAND, FIST, VER, POINT = (Qt.OpenHandCursor, Qt.ClosedHandCursor, Qt.SizeVerCursor, Qt.PointingHandCursor)
+    for t in ("Café", "Diária"):
+        e = editor_of(t)
+        check(f"cursor na linha {t}: ↕, mão, ↕",
+              [cursor(at(e, dx=30, fy=f)) for f in (.06, .5, .95)], [VER, HAND, VER])
+    check("cursor no horário da linha", cursor(at(areas("timeArea")[0])), POINT)
+    check("cursor no bloco: ↕, mão, horário, ↕",
+          [cursor(at(block_area("resizeTop"))), cursor(at(block_area("titleArea"))),
+           cursor(at(areas("blockTime")[0])), cursor(at(block_area("resizeBottom")))], [VER, HAND, POINT, VER])
+    a = at(editor_of("Café"), dx=30, fy=.95)
+    press(a); glide(a, a + QPoint(0, round(2 * pitch)))
+    check("cursor esticando a linha", cursor(), VER)
+    glide(a + QPoint(0, round(2 * pitch)), a); drop(a)
+    a = at(block_area("resizeBottom"))
+    press(a); glide(a, a + QPoint(0, round(2 * pitch)))
+    check("cursor esticando o bloco", cursor(), VER)
+    glide(a + QPoint(0, round(2 * pitch)), a); drop(a)
+    for e in (editor_of("Café"), block_area("titleArea"), areas("blockTime")[0]):
+        a = at(e, dx=10)
+        press(a); glide(a, a + QPoint(0, round(3 * pitch)))
+        check("cursor movendo: mão fechada", cursor(), FIST)
+        glide(a + QPoint(0, round(3 * pitch)), a); drop(a)
+    check("ir e voltar não muda nada", (T("cafe")["start_time"], T("reuniao")["start_time"], T("reuniao")["end_time"]),
+          ("07:00", "10:00", "12:00"))
+    page.setProperty("selectedId", ""); gap2()
 
     # 1. linha: duas linhas abaixo = 1 h
     a = at(editor_of("Café"), dx=12)
@@ -132,7 +172,6 @@ def script():
 
     # 3. um clique seleciona, sem editar nem mover; dois editam
     sel = lambda: page.property("selectedId")  # noqa: E731
-    gap2 = lambda: wait(QGuiApplication.styleHints().mouseDoubleClickInterval() + 80)  # noqa: E731
 
     def click(p):
         press(p); drop(p)
@@ -214,7 +253,7 @@ def script():
         target = None
     if target:
         a = at(editor_of("Café"), dx=12)
-        drag(a, cell(target.isoformat()), lambda: shot("calendario.png"))
+        drag(a, cell(target.isoformat()), lambda: (shot("calendario.png"), check("cursor sobre o dia: mão fechada", cursor(), FIST)))
         check("linha → calendário: dia", T("cafe")["date"], target.isoformat())
         check("linha → calendário: horário fica", T("cafe")["start_time"], "08:00")
         a = at(block_area("titleArea"), dx=10)
@@ -244,28 +283,26 @@ def script():
     check("série: respondeu, edita", editing(), "Diária")
     page.forceActiveFocus(); wait()
 
-    # coluna estreita: os ícones só entram depois do prazo do duplo clique
+    # coluna estreita: selecionar não encolhe o texto, e a ponta também edita
     extra = svc.add(DAY, "Curta", "08:45"); extra = extra["id"] if isinstance(extra, dict) else extra
-    qml_object(win, "agenda").refreshExternal(); wait(100)
+    refresh()
     gap2()
     c = editor_of("Curta")
     w0 = c.width()
-    click(at(c, 0.95))
-    check("coluna estreita: o texto não encolhe já", c.width(), w0)
-    gap2()
-    check("coluna estreita: depois mostra os ícones", c.width() < w0, True)
+    click(at(c, 0.95)); gap2()
+    check("coluna estreita: o texto não encolhe", c.width(), w0)
     shot("coluna.png")
     page.setProperty("selectedId", ""); wait()
     dbl(at(c, 0.95))
     check("coluna estreita: dois cliques na ponta editam", editing(), "Curta")
     page.forceActiveFocus()
     svc.delete(extra)
-    qml_object(win, "agenda").refreshExternal(); wait(100)
+    refresh()
 
     # 5. soltar no vão, num dia que passou ou no mesmo dia: nada muda
     a = at(editor_of("Remédiox"), dx=12)
     gap = td.mapToScene(QPointF(1000, 405)).toPoint()
-    drag(a, gap, lambda: shot("vao.png"))
+    drag(a, gap, lambda: (shot("vao.png"), check("cursor no vão: proibido", cursor(), Qt.ForbiddenCursor)))
     check("vão: nada muda", (T("remedio")["date"], T("remedio")["start_time"]), (DAY, "08:45"))
     drag(a, cell(DAY))
     check("mesmo dia: nada muda", (T("remedio")["date"], T("remedio")["start_time"]), (DAY, "08:45"))
@@ -285,6 +322,50 @@ def script():
     a = at(t, dx=10)
     drag(a, a + QPoint(0, round(2 * pitch)), lambda: shot("bloco_folha.png"))
     check("bloco pelo título: +1 h", (T("reuniao")["start_time"], T("reuniao")["end_time"]), ("11:00", "13:00"))
+
+    # 7b. pelas bordas: o bloco muda só aquele lado; sem puxar é um clique; de lado, move
+    R = lambda k: (T(k)["start_time"], T(k)["end_time"])  # noqa: E731
+    up, down = lambda p, n: p - QPoint(0, round(n * pitch)), lambda p, n: p + QPoint(0, round(n * pitch))  # noqa: E731
+    a = at(block_area("resizeBottom"))
+    drag(a, down(a, 1), lambda: check("esticando: página avisada", page.property("resizing") is not None))
+    check("bloco, borda de baixo: só o fim", R("reuniao"), ("11:00", "13:30"))
+    check("esticou: página livre", page.property("resizing"), None)
+    a = at(block_area("resizeTop"))
+    drag(a, up(a, 1))
+    check("bloco, borda de cima: só o início", R("reuniao"), ("10:30", "13:30"))
+    gap2(); page.setProperty("selectedId", ""); wait()
+    a = at(block_area("resizeTop"))
+    click(a)
+    check("clique na borda do bloco seleciona", (sel(), R("reuniao")), (ids["reuniao"], ("10:30", "13:30")))
+    dbl(a)
+    check("dois cliques na borda editam", editing(), "Reunião")
+    page.forceActiveFocus(); wait()
+    if target:
+        a = at(block_area("resizeBottom"))
+        drag(a, cell(target.isoformat()) if abs(cell(target.isoformat()).x() - a.x()) > 60 else a)
+        check("bloco pela borda, de lado: move", (T("reuniao")["date"], R("reuniao")),
+              (target.isoformat(), ("10:30", "13:30")))
+    svc.update(ids["reuniao"], iso=DAY, start="11:00", end="13:00")
+
+    # 7c. a linha também: borda de baixo = fim, de cima = início, e ela vira bloco
+    lin = svc.add(DAY, "Linha", "17:00")
+    lin = ids["linha"] = lin["id"] if isinstance(lin, dict) else lin
+    refresh(); gap2()
+    low = lambda t, n="bodyArea": at(editor_of(t, n), dx=12, fy=0.95)  # noqa: E731
+    a = low("Linha")
+    click(a)
+    check("clique na borda da linha seleciona", (sel(), R("linha")[0]), (lin, "17:00"))
+    drag(a, down(a, 2), lambda: shot("esticar.png"))
+    check("linha, borda de baixo: vira bloco", R("linha"), ("17:00", "18:30"))
+    svc.update(lin, start="17:00", end=""); refresh()
+    a = at(editor_of("Linha"), dx=12, fy=0.06)
+    drag(a, up(a, 1))
+    check("linha, borda de cima: começa antes", R("linha"), ("16:30", "17:30"))
+    svc.update(lin, start="17:00", end=""); refresh()
+    if target:
+        drag(low("Linha"), cell(target.isoformat()))
+        check("linha pela borda, de lado: move", (T("linha")["date"], R("linha")[0]), (target.isoformat(), "17:00"))
+    svc.delete(lin); refresh()
 
     # 8. tarefa que repete: no horário pergunta; no calendário move só aquele dia
     nxt = (today + timedelta(days=1)).isoformat()

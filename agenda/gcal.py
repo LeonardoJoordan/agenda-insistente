@@ -466,6 +466,7 @@ def normalize_event(ev: dict, cal_id: str) -> dict | None:
     return {"uid": f"{cal_id}/{ev['id']}", "event_id": ev["id"],
             "summary": (ev.get("summary") or "(sem título)").strip()[:200],
             "all_day": all_day, "start": start, "end": end, "location": ev.get("location"),
+            "details": ev.get("description"),
             "html_link": ev.get("htmlLink"), "recurring_id": ev.get("recurringEventId"),
             "updated": ev.get("updated"), "holiday": holiday_kind(ev, cal_id)}
 

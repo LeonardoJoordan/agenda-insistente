@@ -11,9 +11,10 @@ DEFAULTS: dict[str, object] = {
     "markerColor": "#7FC3EA",       # cor do marca-texto das importantes
     "upcomingMode": "important",    # "important" | "all"
     "upcomingDays": 30,             # próximas: só o que acontece até N dias à frente (0 = sem limite)
+    "cardIdleSec": 120,             # a ficha da tarefa some sozinha depois de N segundos sem uso
     "dayStart": 6,                  # horário do dia na página: começa nesta hora (0–23) …
     "dayEnd": 24,                   # … e termina nesta (1–24); pelo menos MIN_DAY_HOURS
-    "linesPerHour": 0,              # 1 ou 2; 0 (o antigo "automático") vale 2
+    "linesPerHour": 0,              # 1 a 4; 0 (o antigo "automático") vale 2
     "fontSize": 14,                 # letra das tarefas (= theme type.baseSize); a linha acompanha
     "nagEnabled": True,             # o diferencial: a agenda aparece sozinha
     "nagIntervalMin": 120,          # aparecer a cada N minutos se houver pendências; 0 = nunca
@@ -34,12 +35,14 @@ PREF_INFO: dict[str, dict] = {
                      "choices": ["important", "all"]},
     "upcomingDays": {"desc": "bilhete Próximas tarefas: só o que acontece nos próximos N dias "
                              "(0 = sem limite)", "choices": [15, 30, 60, 90, 0]},
+    "cardIdleSec": {"desc": "ficha da tarefa (post-it sobre as Próximas tarefas): some sozinha depois "
+                            "de N segundos sem uso", "choices": [30, 60, 120, 300, 600]},
     "dayStart": {"desc": "horário do dia: a página começa nesta hora (0–23)",
                  "choices": list(range(0, 24))},
     "dayEnd": {"desc": "horário do dia: a página termina nesta hora (1–24; 24 = meia-noite)",
                "choices": list(range(1, 25))},
-    "linesPerHour": {"desc": "linhas por hora na página: 2 (uma a cada meia hora) ou 1; "
-                             "0 vale 2", "choices": [0, 1, 2]},
+    "linesPerHour": {"desc": "linhas por hora na página: 1, 2 (uma a cada meia hora), 3 (20 min) ou "
+                             "4 (15 min); 0 vale 2", "choices": [0, 1, 2, 3, 4]},
     "fontSize": {"desc": "tamanho da letra das tarefas (12–24; padrão 14). A altura das linhas "
                          "acompanha; se a faixa do dia não couber na folha, a pauta rola",
                  "choices": list(range(12, 25))},

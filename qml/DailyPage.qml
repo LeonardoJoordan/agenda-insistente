@@ -23,7 +23,8 @@ Item {
         return over > 0.5 ? Math.ceil(over / pitch - 0.01) * pitch : 0
     }
     property real scrollY: 0                                         // 0 = 1ª linha no topo
-    onMaxScrollChanged: scrollTo(scrollY)
+    // mudou a letra, a faixa ou as linhas por hora nas preferências: volta para a hora atual
+    onMaxScrollChanged: if (settingsOpen) scrollToNow(); else scrollTo(scrollY)
     function scrollTo(y) { scrollY = Math.max(0, Math.min(maxScroll, y)) }
     function toLine(y) { return Math.round(y / pitch) * pitch }
     // mostra o trecho [top, bottom] da pauta (0 = 1ª linha), rolando o mínimo
@@ -32,16 +33,51 @@ Item {
         else if (bottom > scrollY + room)
             scrollTo(Math.min(Math.floor(top / pitch + 0.01), Math.ceil((bottom - room) / pitch - 0.01)) * pitch)
     }
-    // a hora atual a 25% do topo: 75% do que se vê é o que ainda vem
+    // a hora atual a 25% do topo (theme.now.fromTop): 75% do que se vê é o que ainda vem.
+    // No começo e no fim do dia a pauta não tem para onde rolar, e ela fica onde der.
     function scrollToNow() {
+        var y = minuteY(clockMinutes()) - firstLineY
+        scrollTo(toLine(y - room * theme.now.fromTop))
+    }
+    // ---- a linha da hora atual (2026-12-16, pedido do usuário): anda com o relógio, por baixo
+    // da pauta. Ela acorda só quando há um pixel novo a mostrar: a escala, a altura da linha e
+    // as linhas por hora dizem quanto tempo um pixel da tela leva (na tela padrão, 90 s; com
+    // tudo no máximo, uns 15 s), e o passo é sempre de 1 pixel, sem pulo nem trabalho à toa.
+    // Parada quando não aparece: outro dia, preferências, janela escondida ou minimizada.
+    property real fakeMinute: -1           // fotos e testes: fingir a hora
+    function clockMinutes() {
+        if (fakeMinute >= 0) return fakeMinute
         var d = new Date()
-        var y = (d.getHours() * 60 + d.getMinutes() - agenda.viewStart) * pitch / agenda.minutesPerLine
-        scrollTo(toLine(y - room * 0.25))
+        return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60
+    }
+    property real nowMinute: clockMinutes()
+    function tickNow() { nowMinute = clockMinutes() }
+    readonly property real pxPerMinute: pitch / agenda.minutesPerLine * shell.scale * Screen.devicePixelRatio
+    readonly property bool nowShown: agenda.isToday && nowMinute >= agenda.viewStart && nowMinute <= agenda.viewEnd
+    Timer {
+        id: nowTimer
+        objectName: "nowTimer"
+        // no máximo 1 min: se o relógio mudar ou o computador acordar, ela se acerta logo
+        interval: Math.max(theme.now.minMs, Math.min(theme.now.maxMs, 60000 / page.pxPerMinute))
+        running: agenda.isToday && page.onScreen && !page.settingsOpen
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: page.tickNow()
     }
     readonly property bool onScreen: Window.visibility !== Window.Hidden
                                      && Window.visibility !== Window.Minimized
-    onOnScreenChanged: if (onScreen) Qt.callLater(scrollToNow)
-    Connections { target: shell; function onAppeared() { page.scrollToNow() } }
+    // Abrir a janela (estava escondida ou minimizada) mostra sempre o agora: volta para hoje e
+    // rola até a hora atual (2026-12-16, pedido do usuário). Só não troca de dia com um texto
+    // pela metade, que seria gravado no dia errado.
+    onOnScreenChanged: if (onScreen) Qt.callLater(arrive)
+    function arrive() {
+        var f = page.Window.window ? page.Window.window.activeFocusItem : null
+        var typing = taskCard.typing || (!!f && f.cursorPosition !== undefined)
+        if (!agenda.isToday && !typing) agenda.goToday()
+        tickNow()
+        scrollToNow()
+    }
+    Connections { target: shell; function onAppeared() { page.tickNow(); page.scrollToNow() } }
     // ↑/↓ e Tab levam a pauta junto: a linha (ou o bloco) em edição fica à vista
     function revealFocus() {
         var w = page.Window.window
@@ -90,40 +126,39 @@ Item {
     function colX(c, n) { return blockX + c * (areaW + theme.layout.blockGap) / n }
     function colW(n) { return (areaW - (n - 1) * theme.layout.blockGap) / n }
     property bool settingsOpen: false
-    property real veil: 0          // 0–1: véu branco por cima (post-it da lupa aberto)
-    signal zoomRequested(string itemId)    // lupa: abrir o post-it desta tarefa
+    property real veil: 0          // 0–1: véu branco por cima (post-it aberto)
+    signal cardRequested(string itemId)    // clicou numa tarefa ou evento: abrir a ficha
+    signal menuRequested(string itemId, var item, real x, real y)      // botão direito
     signal timeEditRequested(string itemId, var anchor, string scope)   // clique no horário de uma tarefa
-    signal repeatRequested(string itemId)                  // ↻: abrir o post-it "Repetir"
     signal pendingRequested()                             // marcador vermelho: abrir as pendentes
     readonly property alias flag: flag
 
-    // Tarefa selecionada (um clique): cantinhos à caneta, ícones à vista e o teclado agindo
+    // Tarefa selecionada (um clique): cantinhos à caneta, a ficha (TaskCard) e o teclado agindo
     // sobre ela (Enter edita, Delete pergunta se apaga, Ctrl+D, Ctrl+I, Esc solta). Dois
     // cliques editam. Só o id fica guardado: gravar recria os delegados.
     property string selectedId: ""
     property bool interactive: true        // sem post-it, pergunta ou arrasto por cima (Main.qml)
-    property bool selectionSettled: false  // já passou o prazo do duplo clique
-    Timer {
-        id: settleTimer
-        interval: Qt.styleHints.mouseDoubleClickInterval
-        onTriggered: page.selectionSettled = true
-    }
-    onSelectedIdChanged: if (!selectedId) { settleTimer.stop(); selectionSettled = false }
+    property var resizing: null            // linha ou bloco sendo esticado pela borda
     function selectTask(id) {
         agendaContent.forceActiveFocus()       // um campo em edição grava antes
-        if (selectedId === id) return
-        selectionSettled = false
         selectedId = id
-        settleTimer.restart()
+        cardRequested(id)
     }
-    function selectedTask() {
-        if (!selectedId) return null
+    function menuFor(id, item, x, y) { selectTask(id); menuRequested(id, item, x, y) }
+    function selectedTask() { return taskOf(selectedId) }
+    // o clique (coordenadas da janela) caiu nesta tarefa?
+    function onTask(id, x, y) {
+        var it = taskOf(id)
+        return !!it && it.contains(it.mapFromItem(null, x, y))
+    }
+    function taskOf(id) {
+        if (!id) return null
         for (var i = 0; i < blockRep.count; i++) {
             var b = blockRep.itemAt(i)
-            if (b && b.block.itemId === selectedId) return b
+            if (b && b.block.itemId === id) return b
         }
         for (var j = 0; j < lines.count; j++) {
-            var l = lines.itemAt(j), e = l ? l.entryFor(selectedId) : null
+            var l = lines.itemAt(j), e = l ? l.entryFor(id) : null
             if (e) return e
         }
         return null
@@ -139,11 +174,12 @@ Item {
         }
     }
     readonly property bool keysOnTask: selectedId !== "" && interactive && !settingsOpen
+                                      && !taskCard.typing
     Shortcut { sequences: ["Return", "Enter", "F2"]; enabled: page.keysOnTask; onActivated: page.actSelected("edit") }
     Shortcut { sequences: ["Delete", "Ctrl+Delete"]; enabled: page.keysOnTask; onActivated: page.actSelected("erase") }
     Shortcut { sequence: "Ctrl+D"; enabled: page.keysOnTask; onActivated: page.actSelected("done") }
     Shortcut { sequence: "Ctrl+I"; enabled: page.keysOnTask; onActivated: page.actSelected("important") }
-    Shortcut { sequence: "Esc"; enabled: page.keysOnTask; onActivated: page.selectedId = "" }
+    Shortcut { sequence: "Esc"; enabled: page.keysOnTask && !taskCard.shown; onActivated: page.selectedId = "" }
 
     // Bloco aberto pelo "+": linhas [openFirst, openLast] liberadas à esquerda.
     // Clicar fora dessas linhas (ou levar o cursor para outra) recolhe o bloco.
@@ -153,7 +189,7 @@ Item {
     // Linha aberta pelo "+" na frente da tarefa (uma coluna vazia a mais): mesma regra
     property int openLine: -1
     readonly property string shownDate: agenda.selectedDate
-    onShownDateChanged: { openBlockId = ""; openLine = -1 }   // o controller já esquece
+    onShownDateChanged: { openBlockId = ""; openLine = -1; taskCard.close() }   // o controller já esquece
     function closeOpenBlock() {
         var ag = agenda
         if (openLine >= 0) {
@@ -178,11 +214,9 @@ Item {
     Connections {
         target: shell
         function onWindowPressed(x, y) {
-            if (page.selectedId && page.interactive) {       // clicar fora solta a seleção
-                var it = page.selectedTask()
-                var at = it ? it.mapFromItem(null, x, y) : null
-                if (!it || !it.contains(Qt.point(at.x, at.y))) page.selectedId = ""
-            }
+            // clicar fora solta a seleção (a ficha não é "fora")
+            if (page.selectedId && page.interactive && !taskCard.hit(x, y)
+                    && !page.onTask(page.selectedId, x, y)) page.selectedId = ""
             if (!page.openBlockId && page.openLine < 0) return
             var q = scroller.mapFromItem(null, x, y)         // coordenadas da pauta que rola
             var top = page.firstLineY + page.openFirst * page.pitch
@@ -369,6 +403,18 @@ Item {
                 width: page.width
                 height: page.height + page.maxScroll
 
+                NowStroke {
+                    objectName: "nowStroke"
+                    visible: page.nowShown
+                    x: page.linesX - 4
+                    width: page.width - page.linesX - 24
+                    height: theme.now.height
+                    // em pixels inteiros da tela: o traço não fica borrado entre dois
+                    readonly property real unit: 1 / (shell.scale * Screen.devicePixelRatio)
+                    y: Math.round((page.minuteY(page.nowMinute) - height / 2) / unit) * unit
+                    seedKey: "agenda.now"
+                }
+
                 RuledLines {
                     x: page.linesX
                     y: page.firstLineY - 4
@@ -391,9 +437,7 @@ Item {
                         height: page.pitch
                         areaX: page.blockX - page.taskX
                         areaW: page.areaW
-                        onZoomRequested: (id) => page.zoomRequested(id)
                         onTimeEditRequested: (id, anchor, sc) => page.timeEditRequested(id, anchor, sc)
-                        onRepeatRequested: (id) => page.repeatRequested(id)
                         onAddRequested: page.openLineAt(index)
                         onMoveFocus: (d, col) => {
                             // pula as linhas que estão sob blocos
@@ -417,9 +461,7 @@ Item {
                         width: page.colW(modelData.ncols)
                         originY: page.minuteY(0)
                         pxPerMin: page.pitch / agenda.minutesPerLine
-                        onZoomRequested: page.zoomRequested(modelData.itemId)
                         onTimeClicked: (anchor, sc) => page.timeEditRequested(modelData.itemId, anchor, sc)
-                        onRepeatRequested: page.repeatRequested(modelData.itemId)
                         onSplitRequested: {
                             // o bloco vai para a direita e o cursor entra na 1ª linha liberada;
                             // este delegado é recriado: guarda as referências antes
@@ -457,7 +499,7 @@ Item {
             bottomY: page.firstLineY + theme.sticker.overlap
             day: agenda.selectedDate
             veil: page.veil * theme.zoom.veilOpacity
-            onOpen: (id) => page.zoomRequested(id)
+            onOpen: (id) => page.cardRequested(id)
         }
 
         // Barra de rolagem da pauta, na margem direita (só quando a faixa não cabe):

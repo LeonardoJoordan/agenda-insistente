@@ -6,7 +6,7 @@ calendário do mês e o bilhete das próximas tarefas, sem janela nem barra de t
 
 ![Agenda Insistente](docs/captura.png)
 
-**Versão 1.2.0.** Funciona no Linux (X11; testada no Linux Mint 22.3 com Cinnamon) e no
+**Versão 1.3.0.** Funciona no Linux (X11; testada no Linux Mint 22.3 com Cinnamon) e no
 Windows 11. Wayland não foi testado.
 
 - Tarefas por horário, em linhas de meia hora; eventos longos viram blocos que se arrastam e
@@ -77,7 +77,7 @@ As antigas ficam como cópia de segurança.
 - **Menu:** clique com o botão direito no papel, ou no ícone da bandeja.
 - **Escrever:** clique numa linha vazia e digite. Enter ou sair do campo grava; Esc desfaz.
   ↑/↓ andam entre as linhas. Apagar o texto remove a tarefa.
-- **Dicas:** pare o mouse sobre um ícone (caixa, ✱, ↻, borracha, horário, engrenagem…) e
+- **Dicas:** pare o mouse sobre um ícone (caixa, ↻, borracha, horário, engrenagem…) e
   uma tirinha de papel explica o que ele faz.
 - **Apagar uma tarefa:** passe o mouse e clique na **borracha**, no fim da linha (no bloco,
   no canto de cima), ou tecle Ctrl+Delete na tarefa em edição. Um papelzinho pergunta
@@ -89,28 +89,38 @@ As antigas ficam como cópia de segurança.
   dia atual e vai para aquele, no mesmo horário. Parar em cima da seta do mês vira o mês.
   Esc desiste. Dias que já passaram não aceitam a tarefa. Numa tarefa que repete, mudar de
   dia vale só para aquela vez. Um clique sem arrastar só seleciona.
-- **Selecionar e editar:** um clique seleciona a tarefa (cantinhos azuis em volta, ícones à
-  vista); dois cliques editam o texto. Com ela selecionada: Enter ou F2 edita, Delete apaga
-  (com a pergunta), Ctrl+D conclui, Ctrl+I destaca e Esc solta.
-- **Eventos longos com o mouse:** passe o mouse numa tarefa e puxe a alça "=" (à esquerda
-  da ✱) para baixo (estende o fim) ou para cima (estende o início): a tarefa vira um bloco.
-  No bloco, a borda de cima muda o início e a de baixo muda o fim; arraste pelo corpo (ou
-  pelo horário) para mudar de hora. Tudo anda de 5 em 5 minutos; encolher até 30 minutos
+- **Ficha da tarefa:** um clique numa tarefa, num bloco ou num evento do Google cola um post-it
+  por cima das "Próximas tarefas". Ali se muda o horário (setinhas, roda do mouse ou ↑/↓), a
+  data (clique nela: abre o mês), o texto, o **local** e os **detalhes**; embaixo ficam destacar,
+  repetir e apagar. Cada campo grava ao sair dele; Esc desfaz. O post-it sai com Esc, com o ×,
+  clicando fora ou sozinho, depois de 2 minutos sem uso (Preferências → Agenda: de 30 segundos
+  a 10 minutos).
+- **Links:** endereços da web (`https://…`, `www.…`, `site.com.br`) no texto, no local ou nos
+  detalhes ficam sublinhados; um clique abre o navegador. No campo em edição, Ctrl+clique.
+- **Botão direito** numa tarefa: as mesmas ações, cada uma com o seu símbolo, num menu ao lado do mouse.
+- **Selecionar e editar:** um clique seleciona a tarefa (cantinhos azuis em volta) e abre a
+  ficha; dois cliques editam o texto na própria linha. Com ela selecionada: Enter ou F2 edita,
+  Delete apaga (com a pergunta), Ctrl+D conclui, Ctrl+I destaca e Esc solta.
+- **Eventos longos com o mouse:** puxe a tarefa pela borda de baixo (estende o fim) ou pela
+  de cima (estende o início), onde o cursor vira ↕: ela vira um bloco. No bloco é igual: a
+  borda de cima muda o início e a de baixo, o fim; pelo meio, o arrasto move a tarefa inteira. Tudo anda de 5 em 5 minutos; encolher até 30 minutos
   devolve a tarefa à linha.
 - **Outra tarefa no horário de um bloco:** clique no "+" ao lado do bloco, junto da hora.
   O bloco vai para a metade direita e as linhas dele ficam livres à esquerda. Clicar fora
   delas sem escrever nada devolve o bloco ao lugar.
 - **Várias coisas no mesmo horário:** dividem a linha em colunas iguais (até 4), tarefas e
   blocos. A tarefa mais cedo fica à esquerda e as outras seguem pelo horário; os blocos vêm
-  depois das tarefas. Texto que não cabe termina em "…" com a lupa, que abre o texto inteiro.
+  depois das tarefas. Texto que não cabe termina em "…"; a ficha mostra inteiro.
 - **Outra tarefa no mesmo horário de uma tarefa:** clique no "+" na frente da caixa dela.
   A linha ganha mais uma coluna vazia; clicar fora sem escrever desfaz.
 - **Horário do dia:** cada página é o dia do calendário (00:00 a 24:00). A folha mostra
   só a faixa escolhida em engrenagem → **Agenda** (padrão das 06 às 24; pelo menos 6 horas).
   O que estiver marcado fora da faixa aparece na primeira ou na última linha, com o horário
   em **marca-texto vermelho**. Uma tarefa não passa da meia-noite.
-- **Linhas por hora:** 2 (uma por meia hora) ou 1. Com 1 linha por hora continua dando para
-  marcar qualquer horário ("7h30 Café" vai para a linha das 7h, com o horário na frente).
+- **Linhas por hora:** 1, 2 (uma por meia hora), 3 (20 min) ou 4 (15 min). Qualquer horário
+  continua valendo em todas; se as linhas não couberem na folha, a agenda rola.
+- **Linha da hora atual:** uma pincelada vermelha, bem clara, anda com o relógio por baixo das
+  linhas e do texto: o que está acima dela já passou. Só aparece no dia de hoje.
 - **Preferências:** a engrenagem vira a página numa pasta com abas: **Aparência**
   (tamanho, letra, marca-texto), **Agenda** (horário do dia, linhas por hora, bilhete "Próximas tarefas"),
   **Lembretes** e **Sincronização** (Google Agenda). Ctrl+Tab troca de aba.
@@ -124,10 +134,7 @@ As antigas ficam como cópia de segurança.
   abre grande, no lugar, com o resto esmaecido. Ajuste hora e minutos com as setinhas, a roda
   do mouse ou ↑/↓; para baixo é mais tarde, como na página (←/→ trocam entre hora e minutos). Tarefa de uma linha mostra só o início.
   Num bloco, mudar o início move o bloco; mudar o fim estica ou encolhe. Enter ou clicar fora grava; Esc cancela.
-- **Texto cortado:** quando não cabe na linha, aparece "…" e uma lupa. A lupa abre um
-  post-it com o texto inteiro. Clique no horário de início ou de fim e ajuste hora e
-  minutos com as setinhas, a roda do mouse ou ↑/↓. Clique no texto para editá-lo. Enter
-  grava, Esc desfaz; clicar fora grava e fecha.
+- **Texto cortado:** quando não cabe na linha, termina em "…". O texto inteiro está na ficha.
 - **Horário pelo teclado:** cada linha vale meia hora. Comece o texto com um horário
   para escolher a hora exata ou a duração, em qualquer linha:
   `7:15 Remédio`, `7h30 Café`, `13:00-14:30 Reunião`, `13-14 Almoço`.
@@ -136,17 +143,18 @@ As antigas ficam como cópia de segurança.
   Num bloco, digitar só o horário (`15:00 Reunião`) move o bloco e mantém a duração.
   Um horário sozinho precisa de `:` ou `h` (para `2 pães` não virar 02:00). Cuidado:
   `10-12 páginas` no começo do texto vira 10:00–12:00.
-- **Repetir:** passe o mouse na tarefa e clique no ↻ (entre a alça e a ✱). No post-it,
+- **Repetir:** clique na tarefa e, na ficha, em "repetir" (ou use o botão direito). No post-it,
   escolha todo dia, a cada N dias, dias da semana, todo mês no dia X ou todo ano, e quando
   termina (nunca, depois de N vezes ou numa data). A agenda calcula os dias sozinha; a
-  tarefa que repete fica com o ↻ sempre à vista. Para editar uma delas (texto, horário, ✱,
+  tarefa que repete fica com o ↻ à vista. Para mudar uma delas na folha (texto, horário, destaque,
   arrastar, esticar), a agenda pergunta antes: **só este dia** ou **este e os próximos**
-  (←/→ e Enter, ou 1 e 2; Esc desiste). Concluir vale só para o dia. Cada dia perdido conta
-  como pendente. Nas "Próximas tarefas" aparece só a próxima vez de cada uma. No ↻ de uma
+  (←/→ e Enter, ou 1 e 2; Esc desiste); na ficha, a escolha fica no alto. Concluir vale só para o dia. Cada dia perdido conta
+  como pendente. Nas "Próximas tarefas" aparece só a próxima vez de cada uma. No "repete" de uma
   tarefa que já repete, a regra nova vale a partir daquele dia; "não repetir mais" para dali
   em diante e deixa aquele dia como tarefa avulsa.
 - **Concluir:** clique na caixa, ou Ctrl+D.
-- **Importante:** passe o mouse na linha e clique no ✱ à direita, ou Ctrl+I.
+- **Importante:** "destacar" na ficha ou no botão direito, ou Ctrl+I. O título (no bloco e na
+  ficha, também a borda) ganha marca-texto.
   Tarefas importantes e não concluídas, **a partir de amanhã**, aparecem em "Próximas tarefas".
 - **Navegar:** setas ao lado da data (ou Alt+← / Alt+→), clique num dia do calendário,
   Alt+Home volta para hoje. Clicar numa "próxima tarefa" abre o dia dela.
@@ -162,7 +170,7 @@ feriados…) aparecem **só para leitura**.
 - Ficam numa agenda própria no Google, **"Agenda Insistente"**, criada pelo app na
   primeira conexão. Não apague nem renomeie a marca que está na descrição dela: é por ela
   que o outro computador a encontra.
-- O que você faz aqui (criar, mudar texto ou horário, arrastar, concluir, ✱, apagar,
+- O que você faz aqui (criar, mudar texto, horário, local ou detalhes, arrastar, concluir, ✱, apagar,
   repetir) vai para o Google uns 3 segundos depois. O que muda no Google (no celular ou no
   outro computador) chega em até 2 minutos, ou na hora com "sincronizar agora".
 - **Importante (✱)** = cor **Banana** (amarelo) no Google; pintar um evento de amarelo no

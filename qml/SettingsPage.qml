@@ -412,16 +412,16 @@ Item {
                     SettingsSection { text: "Linhas por hora" }
                     Choice {                   // 0 (o antigo "automático") vale 2
                         seedBase: "lph"
-                        current: prefs.linesPerHour === 1 ? 1 : 2
-                        options: [{ label: "2 (uma a cada meia hora)", value: 2 },
-                                  { label: "1", value: 1 }]
+                        current: agenda.linesPerHour
+                        options: [{ label: "1 linha", value: 1 }, { label: "2 linhas", value: 2 },
+                                  { label: "3 linhas", value: 3 }, { label: "4 linhas", value: 4 }]
                         onPicked: (v) => prefs.linesPerHour = v
                     }
                     Hint {
                         width: parent.width
-                        text: "Agora: " + agenda.lineCount + " linhas na página. Com 1 por hora, dá para marcar "
-                            + "qualquer horário do mesmo jeito. A altura das linhas vem do tamanho da letra "
-                            + "(aba Aparência); se não couberem na folha, a agenda rola."
+                        text: "Uma linha a cada " + agenda.minutesPerLine + " minutos, " + agenda.lineCount
+                            + " na página; qualquer horário continua valendo. A altura das linhas vem do "
+                            + "tamanho da letra (aba Aparência); se não couberem na folha, a agenda rola."
                     }
 
                     SettingsSection { text: "Próximas tarefas" }
@@ -440,6 +440,24 @@ Item {
                     Hint {
                         width: parent.width
                         text: "Todas ou só as importantes: escolha no próprio bilhete, embaixo do título."
+                    }
+
+                    SettingsSection { text: "Ficha da tarefa" }
+                    Row {
+                        spacing: 14
+                        Label { text: "Some sozinha após"; anchors.verticalCenter: parent.verticalCenter }
+                        Choice {
+                            seedBase: "cardidle"
+                            current: prefs.cardIdleSec
+                            options: [{ label: "30 seg", value: 30 }, { label: "1 min", value: 60 },
+                                      { label: "2 min", value: 120 }, { label: "5 min", value: 300 },
+                                      { label: "10 min", value: 600 }]
+                            onPicked: (v) => prefs.cardIdleSec = v
+                        }
+                    }
+                    Hint {
+                        width: parent.width
+                        text: "O post-it que abre ao clicar numa tarefa. O tempo conta sem uso: mexer nele recomeça a contagem."
                     }
                 }
 
